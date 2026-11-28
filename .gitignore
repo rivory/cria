@@ -1,2 +1,4 @@
+.DS_Store
 output
-llama/llama.cpp/
+llama/models/
+*.gguf

@@ -1,4 +1,4 @@
 [submodule "llama/llama.cpp"]
 	path = llama/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp
-	ignore = all.
+	ignore = all

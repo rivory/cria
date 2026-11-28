@@ -22,29 +22,6 @@ extern "C"
         return ctx;
     }
 
-    // TODO: better error handling
-    // int llama_wrap_tokenize(llama_context *ctx, const char *text)
-    // {
-    //     if (ctx == NULL)
-    //         return -1;
-
-    //     const llama_model *model = llama_get_model(ctx); // TODO:  should have one method that returns the pointer model and store just to be cleaner
-    //     if (model == NULL)
-    //         return -1;
-
-    //     const llama_vocab *vocab = llama_model_get_vocab(model);
-    //     if (vocab == NULL)
-    //         return -1;
-
-    //     // get size
-    //     llama_tokenize(vocab, text, strlen(text), )
-
-    //     // get token
-
-    //     // return llama_tokenize()
-    //     // return 1;
-    // }
-
     void llama_wrap_free(llama_context *ctx)
     {
         return llama_free(ctx);
