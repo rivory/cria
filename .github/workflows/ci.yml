@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vendor-drift:
+    # The committed internal/llamacpp must match scripts/vendor.sh output for VERSION.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/vendor.sh
+      - run: git diff --exit-code && test -z "$(git status --porcelain)"
+
+  test:
+    # PRs: Linux only (cheap) unless labeled `full-ci`. main / manual runs: full matrix.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15-intel","macos-14"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - id: gocache
+        run: echo "dir=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+      # Caches the compiled llama.cpp objects (the ~8 min cold build).
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.gocache.outputs.dir }}
+          key: gocache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'internal/llamacpp/**') }}
+          restore-keys: |
+            gocache-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: models-${{ hashFiles('scripts/fetch-test-models.sh') }}
+      - run: scripts/fetch-test-models.sh
+      - run: go vet ./...
+      - run: go test ./...

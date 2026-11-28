@@ -7,7 +7,7 @@ import (
 )
 
 func TestLlamaLoad(t *testing.T) {
-	ctx, err := Load("models/Tiny-LLM.Q4_K_M.gguf", 1)
+	ctx, err := Load("models/stories260K-f32.gguf", 1)
 	require.NoError(t, err)
 	ctx.Close()
 }
