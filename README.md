@@ -133,7 +133,7 @@ Two models, two jobs:
 
 ### Automatic llama.cpp updates
 
-[`.github/workflows/update-llamacpp.yml`](.github/workflows/update-llamacpp.yml) runs every Monday (and on demand from the Actions tab, optionally with a tag). If upstream has a newer `bNNNN` release, it updates `VERSION`, regenerates `internal/llamacpp`, runs `internal/tools/apicheck` against the previous `llama.h`, runs `go vet` and the tests (integration tests included) on Linux, and opens a PR with the API report. The PR is a **draft** when the API check or the tests need attention. It never merges anything.
+[`.github/workflows/update-llamacpp.yml`](.github/workflows/update-llamacpp.yml) runs on the 1st of every month and on demand: from the Actions tab (*update-llamacpp > Run workflow*, with an optional tag) or with `gh workflow run update-llamacpp.yml` (add `-f tag=b12849` to pick a version). If upstream has a newer `bNNNN` release, it updates `VERSION`, regenerates `internal/llamacpp`, runs `internal/tools/apicheck` against the previous `llama.h`, runs `go vet` and the tests (integration tests included) on Linux, and opens a PR with the API report. The PR is a **draft** when the API check or the tests need attention. It never merges anything.
 
 One-time setup: enable *Settings > Actions > General > Allow GitHub Actions to create and approve pull requests*. Recommended: add a fine-grained token (contents and pull requests: write) as the `UPDATE_TOKEN` secret, because a PR opened with the default token does not trigger the CI workflow (without it, add the `full-ci` label or close and reopen the PR to run the full matrix).
 

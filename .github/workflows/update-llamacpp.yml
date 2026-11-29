@@ -1,6 +1,6 @@
 name: update-llamacpp
 
-# Weekly check for a newer llama.cpp release. When there is one, regenerate the vendored tree,
+# Monthly (or manual) check for a newer llama.cpp release. When there is one, regenerate the vendored tree,
 # compare llama.h with what cria binds (internal/tools/apicheck), run the tests and open a PR
 # with the report. The PR is a draft when the API check or the tests need attention.
 #
@@ -13,8 +13,8 @@ name: update-llamacpp
 
 on:
   schedule:
-    - cron: "0 6 * * 1" # Mondays 06:00 UTC; llama.cpp tags several builds a day, so not per tag
-  workflow_dispatch:
+    - cron: "0 6 1 * *" # 1st of each month, 06:00 UTC; llama.cpp tags several builds a day, so not per tag
+  workflow_dispatch: # manual run: Actions tab > update-llamacpp > Run workflow, or `gh workflow run update-llamacpp.yml`
     inputs:
       tag:
         description: "llama.cpp tag to update to (default: the newest bNNNN)"
