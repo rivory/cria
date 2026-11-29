@@ -46,14 +46,20 @@ The first build compiles all of llama.cpp and takes several minutes; Go caches t
 
 ## Usage
 
-The API is at its very beginning and **will change**. Today it only loads a model:
+The API is at its very beginning and **will change**. Today it loads a model and creates a context:
 
 ```go
-ctx, err := cria.Load("models/stories260K-f32.gguf", 4) // path, threads
+model, err := cria.LoadModel("models/stories260K-f32.gguf", cria.DefaultModelParams())
 if err != nil {
     log.Fatal(err)
 }
-defer ctx.Close()
+defer model.Close()
+
+ctx, err := cria.NewContext(model, cria.DefaultContextParams())
+if err != nil {
+    log.Fatal(err)
+}
+defer ctx.Close() // deferred last-in first-out: the context closes before its model
 ```
 
 ## Roadmap
@@ -61,13 +67,13 @@ defer ctx.Close()
 - [x] Vendored, pinned llama.cpp compiled via cgo (`go get` works)
 - [x] CI on Linux, macOS Intel and macOS Apple Silicon
 - [x] Backend init and logging
-- [ ] Model and context (separate objects, as in llama.cpp)
+- [x] Model and context (separate objects, as in llama.cpp)
 - [ ] Vocab: tokenize / detokenize
 - [ ] Batch and decode
 - [ ] Logits and embeddings
 - [ ] Samplers
 - [ ] KV cache / memory operations
-- [ ] Leak detection helper for tests
+- [x] Leak detection helper for tests (`cria.LeakCheck`)
 - [ ] Automatic llama.cpp updates
 - [ ] Later: GPU backends (Metal, CUDA, Vulkan), Windows, chat templates, LoRA, state save/load
 
