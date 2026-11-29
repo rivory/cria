@@ -40,9 +40,9 @@ func TestSetLoggerCapturesModelLoad(t *testing.T) {
 	})
 	t.Cleanup(func() { SetLogger(nil) })
 
-	ctx, err := Load("models/stories260K-f32.gguf", 1)
+	m, err := LoadModel(testModel, DefaultModelParams())
 	require.NoError(t, err)
-	ctx.Close()
+	require.NoError(t, m.Close())
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -56,9 +56,9 @@ func TestSetLoggerCapturesModelLoad(t *testing.T) {
 func TestSetLoggerNilRestoresDefault(t *testing.T) {
 	SetLogger(func(LogLevel, string) {})
 	SetLogger(nil)
-	ctx, err := Load("models/stories260K-f32.gguf", 1) // logs to stderr again, must not crash
+	m, err := LoadModel(testModel, DefaultModelParams()) // logs to stderr again, must not crash
 	require.NoError(t, err)
-	ctx.Close()
+	require.NoError(t, m.Close())
 }
 
 func TestLogLevelString(t *testing.T) {
