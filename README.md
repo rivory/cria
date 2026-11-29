@@ -46,21 +46,56 @@ The first build compiles all of llama.cpp and takes several minutes; Go caches t
 
 ## Usage
 
-The API is at its very beginning and **will change**. Today it loads a model and creates a context:
+The API is pre-alpha and **will change**. This is the whole loop, from loading a model to generated text (errors elided for brevity; the compiled version lives in [`example_test.go`](example_test.go)):
 
 ```go
 model, err := cria.LoadModel("models/stories260K-f32.gguf", cria.DefaultModelParams())
 if err != nil {
-    log.Fatal(err)
+	log.Fatal(err)
 }
 defer model.Close()
 
 ctx, err := cria.NewContext(model, cria.DefaultContextParams())
 if err != nil {
-    log.Fatal(err)
+	log.Fatal(err)
 }
-defer ctx.Close() // deferred last-in first-out: the context closes before its model
+defer ctx.Close()
+
+vocab, _ := model.Vocab()
+tokens, _ := vocab.Tokenize("Once upon a time", true, false)
+
+batch, _ := cria.NewBatch(ctx)
+defer batch.Close()
+for i, tok := range tokens {
+	batch.Add(0, tok, cria.Pos(i), i == len(tokens)-1) // logits for the last token only
+}
+
+sampler, _ := cria.NewSamplerChain(cria.DefaultSamplerChainParams())
+defer sampler.Close()
+topK, _ := cria.NewTopKSampler(40)
+sampler.Add(topK) // the chain owns it now
+dist, _ := cria.NewDistSampler(cria.DefaultSeed)
+sampler.Add(dist)
+
+for i := 0; i < 32; i++ {
+	if err := ctx.Decode(batch); err != nil {
+		log.Fatal(err)
+	}
+	tok, err := sampler.Sample(ctx, -1)
+	if err != nil || vocab.IsEOG(tok) {
+		break
+	}
+	tokens = append(tokens, tok)
+
+	batch.Clear()
+	batch.Add(0, tok, cria.Pos(len(tokens)-1), true)
+}
+
+text, _ := vocab.Detokenize(tokens, true, false)
+fmt.Println(text)
 ```
+
+Every native object (`Model`, `Context`, `Batch`, `Sampler`) is freed with `Close`; close batches and contexts before the model they came from. `cria.LeakCheck(t)` fails a test that forgets one.
 
 ## Roadmap
 
@@ -71,7 +106,7 @@ defer ctx.Close() // deferred last-in first-out: the context closes before its m
 - [x] Vocab: tokenize / detokenize
 - [x] Batch and decode
 - [x] Logits and embeddings
-- [ ] Samplers
+- [x] Samplers
 - [ ] KV cache / memory operations
 - [x] Leak detection helper for tests (`cria.LeakCheck`)
 - [ ] Automatic llama.cpp updates

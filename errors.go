@@ -25,3 +25,10 @@ var (
 	ErrProcessFailed = errors.New("cria: processing failed")
 	ErrNoOutput      = errors.New("cria: no output for this index (was logits requested for it?)")
 )
+
+// Errors from samplers.
+var (
+	ErrSamplerInit     = errors.New("cria: failed to create sampler")
+	ErrInvalidSampler  = errors.New("cria: invalid sampler for this operation")
+	ErrNoSelectSampler = errors.New("cria: sampler cannot select a token; add greedy, dist or mirostat to the chain")
+)
