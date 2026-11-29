@@ -65,7 +65,11 @@ func TestSeqRmThenRedecodeGivesSameLogits(t *testing.T) {
 	decodeAt(t, c, b, 0, prompt[3:], 3)
 	got, err := c.Logits(-1)
 	require.NoError(t, err)
-	require.Equal(t, want, got, "re-decoding the removed tokens restores the same state")
+	// Decoding 2 tokens after a removal does not use the same batch shape as the original 5, and
+	// SIMD kernels (NEON on Apple Silicon) may accumulate in a different order, so the logits
+	// match to rounding error, not bit for bit.
+	require.InDeltaSlice(t, want, got, 1e-3, "re-decoding the removed tokens restores the same state")
+	require.Equal(t, argmax(want), argmax(got))
 }
 
 func TestClearThenRedecode(t *testing.T) {

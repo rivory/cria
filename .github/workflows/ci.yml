@@ -47,6 +47,8 @@ jobs:
         with:
           path: models
           key: models-${{ hashFiles('scripts/fetch-test-models.sh') }}
-      - run: scripts/fetch-test-models.sh
+      - run: scripts/fetch-test-models.sh --all
       - run: go vet ./...
       - run: go test ./...
+        env:
+          CRIA_REQUIRE_INTEGRATION: "1" # a missing integration model must fail, not skip
