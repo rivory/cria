@@ -60,7 +60,7 @@ defer ctx.Close()
 
 - [x] Vendored, pinned llama.cpp compiled via cgo (`go get` works)
 - [x] CI on Linux, macOS Intel and macOS Apple Silicon
-- [ ] Backend init and logging
+- [x] Backend init and logging
 - [ ] Model and context (separate objects, as in llama.cpp)
 - [ ] Vocab: tokenize / detokenize
 - [ ] Batch and decode
