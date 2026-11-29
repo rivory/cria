@@ -32,3 +32,10 @@ var (
 	ErrInvalidSampler  = errors.New("cria: invalid sampler for this operation")
 	ErrNoSelectSampler = errors.New("cria: sampler cannot select a token; add greedy, dist or mirostat to the chain")
 )
+
+// Errors from the KV cache (memory) operations.
+var (
+	ErrNoMemory        = errors.New("cria: context has no memory")
+	ErrCannotShift     = errors.New("cria: this model's memory does not support shifting positions")
+	ErrInvalidArgument = errors.New("cria: invalid argument")
+)
