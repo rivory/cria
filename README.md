@@ -142,7 +142,12 @@ The vendored copy in `internal/llamacpp` is generated. Never edit it by hand. To
 2. Put the tag in `VERSION` (one line, e.g. `b12826`) and update the llama.cpp badge at the top of this README.
 3. Regenerate the vendored tree: `scripts/vendor.sh`. It shallow-fetches that tag into `~/.cache/cria/llama.cpp` (override with `CRIA_LLAMACPP_CACHE`), copies the CPU-backend allowlist, generates the version headers and the cgo stub files, and replaces `internal/llamacpp` atomically. It is idempotent: running it twice gives no diff.
 4. Check the build and tests: `scripts/fetch-test-models.sh && go vet ./... && go test ./...`. The first build compiles all of llama.cpp and takes several minutes.
-5. Review `git diff --stat`. If `internal/llamacpp/upstream/include/llama.h` changed, check whether any function cria binds was removed or changed, and fix the Go code. New upstream source files in the allowlisted directories are picked up automatically; new backends are not.
+5. Check what changed in the C API for the functions cria binds, before and after the bump:
+   ```sh
+   git show HEAD:internal/llamacpp/upstream/include/llama.h > /tmp/llama-old.h   # HEAD still has the previous header until you commit the bump
+   go run ./internal/tools/apicheck -old /tmp/llama-old.h
+   ```
+   It reports, for the vendored `llama.h`: bound functions that were removed or whose signature changed, mirrored structs (`llama_model_params`, `llama_context_params`, ...) that lost or gained fields, enum values cria uses, newly deprecated functions, and new public functions that are not bound yet. It exits with status 1 when a binding is broken or must be reviewed. Without `-old` it only reports coverage (how many of the public functions are bound; `-unbound` lists the rest). New upstream source files in the allowlisted directories are picked up by `vendor.sh` automatically; new backends are not.
 6. Commit `VERSION` and `internal/llamacpp` (a separate commit for the generated tree keeps reviews readable) and open a PR. Add the `full-ci` label to run the macOS Intel, macOS arm64 and Linux builds. The `vendor-drift` job fails if the committed tree differs from `scripts/vendor.sh` output.
 
 If the build fails with a missing header or an undefined symbol, upstream probably added or moved a source file; adjust the allowlist in `scripts/vendor.sh`.
