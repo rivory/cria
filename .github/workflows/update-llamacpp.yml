@@ -121,12 +121,12 @@ jobs:
             echo
             echo "## Review notes"
             echo "- Skip \`internal/llamacpp/\` (generated); read the API report below first."
-            echo "- This PR is a **draft** when the API check or the tests need attention. If \`llama.h\` changed a function or struct cria binds, fix the Go binding in this branch before merging."
+            echo "- This PR is a **draft** when the API check or the tests need attention. If \`llama.h\` changed a function or struct cria binds, fix the Go binding in this branch before merging. If the report lists new public functions as \"neither bound nor listed\", bind them or add them to \`internal/tools/apicheck/unbound.txt\` with a category and reason (the \`vendor-drift\` CI job enforces this)."
             echo "- Add the \`full-ci\` label (or close and reopen the PR if checks did not start) to run macOS Intel, macOS arm64 and Linux."
             echo
             echo "## Not verified / risks"
             echo "- Only Linux x86_64 ran in the update workflow; macOS results come from the \`full-ci\` run."
-            echo "- New public functions upstream are listed below but are not bound automatically."
+            echo "- New public functions upstream are not bound automatically; they must be bound or listed in unbound.txt."
             echo
             cat "$RUNNER_TEMP/api-report.md"
           } > "$RUNNER_TEMP/pr-body.md"

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
@@ -168,6 +169,28 @@ func UsedConstants(sources map[string]string) map[string]bool {
 		}
 	}
 	return out
+}
+
+// ParseUnboundList reads unbound.txt: one `name  # category` per line, `#` lines and blank lines
+// are comments. It returns name -> category.
+func ParseUnboundList(text string) (map[string]string, error) {
+	out := map[string]string{}
+	for i, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		name, category, ok := strings.Cut(line, "#")
+		name, category = strings.TrimSpace(name), strings.TrimSpace(category)
+		if !ok || category == "" || !ident.MatchString(name) || strings.ContainsAny(name, " \t") {
+			return nil, fmt.Errorf("unbound list line %d: want `name  # category`, got %q", i+1, line)
+		}
+		if _, dup := out[name]; dup {
+			return nil, fmt.Errorf("unbound list line %d: %s is listed twice", i+1, name)
+		}
+		out[name] = category
+	}
+	return out, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {
