@@ -68,7 +68,7 @@ defer ctx.Close() // deferred last-in first-out: the context closes before its m
 - [x] CI on Linux, macOS Intel and macOS Apple Silicon
 - [x] Backend init and logging
 - [x] Model and context (separate objects, as in llama.cpp)
-- [ ] Vocab: tokenize / detokenize
+- [x] Vocab: tokenize / detokenize
 - [ ] Batch and decode
 - [ ] Logits and embeddings
 - [ ] Samplers
