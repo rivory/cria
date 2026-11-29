@@ -3,8 +3,9 @@
 //	go run ./internal/tools/apicheck                       # coverage of the vendored header
 //	go run ./internal/tools/apicheck -old path/to/old.h    # also report changes since a previous header
 //
-// It exits with status 1 when a bound function is missing or changed, or a mirrored struct or
-// enum value used from Go was removed or changed.
+// It exits with status 1 when a bound function is missing or changed, a mirrored struct or enum
+// value used from Go was removed or changed, a public function is neither bound nor listed in
+// unbound.txt (forgotten), or an entry of unbound.txt is stale.
 package main
 
 import (
@@ -20,6 +21,7 @@ func main() {
 	old := flag.String("old", "", "previous llama.h to compare against (optional)")
 	goDir := flag.String("go", ".", "directory with the Go files of the binding")
 	unbound := flag.Bool("unbound", false, "list every public function that is not bound")
+	listFile := flag.String("unbound-file", "internal/tools/apicheck/unbound.txt", "functions intentionally not bound (name  # category); empty disables the check for forgotten functions")
 	flag.Parse()
 
 	newSrc := mustRead(*header)
@@ -43,7 +45,15 @@ func main() {
 		fatal(fmt.Errorf("no Go files found in %s", *goDir))
 	}
 
-	r := Check(newSrc, oldSrc, goSources)
+	var listed map[string]string
+	if *listFile != "" {
+		var err error
+		if listed, err = ParseUnboundList(mustRead(*listFile)); err != nil {
+			fatal(err)
+		}
+	}
+
+	r := Check(newSrc, oldSrc, goSources, listed)
 	fmt.Print(r.Render(*unbound))
 	if r.HasErrors() {
 		os.Exit(1)

@@ -105,7 +105,7 @@ func TestTypeNames(t *testing.T) {
 }
 
 func TestCheckWithoutBaseline(t *testing.T) {
-	r := Check(headerV1, "", goSrc)
+	r := Check(headerV1, "", goSrc, nil)
 	require.False(t, r.HaveBaseline)
 	require.False(t, r.HasErrors())
 	require.Equal(t, 5, r.Bound) // default_params, load, free, n_layer, old_thing
@@ -115,14 +115,14 @@ func TestCheckWithoutBaseline(t *testing.T) {
 }
 
 func TestCheckMissingFunction(t *testing.T) {
-	r := Check(headerV2, "", goSrc)
+	r := Check(headerV2, "", goSrc, nil)
 	require.Contains(t, r.Missing, "llama_old_thing", "bound function removed upstream")
 	require.True(t, r.HasErrors())
 	require.Equal(t, []string{"llama_model_free"}, r.DeprecatedBound)
 }
 
 func TestCheckDiff(t *testing.T) {
-	r := Check(headerV2, headerV1, goSrc)
+	r := Check(headerV2, headerV1, goSrc, nil)
 	require.True(t, r.HaveBaseline)
 	require.True(t, r.HasErrors())
 
@@ -141,18 +141,60 @@ func TestCheckDiff(t *testing.T) {
 
 func TestCheckRemovedEnumValueUsedByGo(t *testing.T) {
 	newer := strings.Replace(headerV2, "LLAMA_SPLIT_MODE_LAYER  = 1,", "", 1)
-	r := Check(newer, headerV1, goSrc)
+	r := Check(newer, headerV1, goSrc, nil)
 	require.Contains(t, r.EnumErrors, "enum llama_split_mode: value LLAMA_SPLIT_MODE_LAYER was removed")
 }
 
 func TestRender(t *testing.T) {
-	out := Check(headerV2, headerV1, goSrc).Render(false)
+	out := Check(headerV2, headerV1, goSrc, nil).Render(false)
 	require.Contains(t, out, "ERROR: signature of a bound function changed (1)")
 	require.Contains(t, out, "WARNING: bound function is now deprecated (1)")
 	require.Contains(t, out, "INFO: new public functions upstream (not bound) (2)")
 	require.Contains(t, out, "Needs attention")
 
-	clean := Check(headerV1, headerV1, goSrc).Render(true)
+	clean := Check(headerV1, headerV1, goSrc, nil).Render(true)
 	require.Contains(t, clean, "No broken or changed binding found.")
 	require.Contains(t, clean, "llama_unbound_a")
+}
+
+func TestParseUnboundList(t *testing.T) {
+	got, err := ParseUnboundList("# comment\n\nllama_a  # planned: M9\nllama_b # experimental\n")
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"llama_a": "planned: M9", "llama_b": "experimental"}, got)
+
+	for _, bad := range []string{"llama_a\n", "llama_a  #\n", "two words  # x\n", "llama_a # x\nllama_a # y\n"} {
+		_, err := ParseUnboundList(bad)
+		require.Error(t, err, bad)
+	}
+}
+
+func TestCheckUnboundList(t *testing.T) {
+	// headerV1: llama_unbound_a is public and unbound; Go binds the others.
+	ok := Check(headerV1, "", goSrc, map[string]string{"llama_unbound_a": "planned: M9"})
+	require.True(t, ok.HaveList)
+	require.False(t, ok.HasErrors())
+	require.Equal(t, map[string]int{"planned: M9": 1}, ok.Intentional)
+	require.Contains(t, ok.Render(false), "intentionally not bound")
+
+	forgotten := Check(headerV1, "", goSrc, map[string]string{})
+	require.Equal(t, []string{"llama_unbound_a"}, forgotten.UnlistedUnbound)
+	require.True(t, forgotten.HasErrors())
+	require.Contains(t, forgotten.Render(false), "neither bound nor listed")
+
+	stale := Check(headerV1, "", goSrc, map[string]string{
+		"llama_unbound_a":  "planned: M9",
+		"llama_model_free": "planned: M9", // bound by Go
+		"llama_decode":     "planned: M9", // deprecated
+		"llama_vanished":   "planned: M9", // not in the header
+	})
+	require.True(t, stale.HasErrors())
+	require.Len(t, stale.StaleListed, 3)
+	out := stale.Render(false)
+	require.Contains(t, out, "llama_model_free (now bound")
+	require.Contains(t, out, "llama_decode (now deprecated)")
+	require.Contains(t, out, "llama_vanished (no longer in llama.h)")
+
+	none := Check(headerV1, "", goSrc, nil)
+	require.False(t, none.HaveList, "without a list, forgotten functions are not errors")
+	require.Empty(t, none.UnlistedUnbound)
 }

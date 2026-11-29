@@ -20,27 +20,33 @@ type Report struct {
 	Total, Bound int
 
 	// Errors: the binding is broken or must be reviewed.
-	Missing      []string // used from Go but not declared (removed or renamed upstream)
-	ChangedSigs  []string // bound function whose signature changed since -old
-	StructErrors []string // mirrored struct field removed or changed
-	EnumErrors   []string // enum value used from Go removed
+	UnlistedUnbound []string // public, not bound, and not in unbound.txt (a forgotten function)
+	StaleListed     []string // in unbound.txt but now bound, deprecated or gone from llama.h
+	Missing         []string // used from Go but not declared (removed or renamed upstream)
+	ChangedSigs     []string // bound function whose signature changed since -old
+	StructErrors    []string // mirrored struct field removed or changed
+	EnumErrors      []string // enum value used from Go removed
 	// Warnings.
 	DeprecatedBound []string // bound function now marked DEPRECATED
 	// Info.
-	NewFuncs     []string // public functions added since -old (not deprecated)
-	NewFields    []string // fields added to mirrored structs since -old
-	NewEnumVals  []string // values added to enums cria uses since -old
-	Unbound      []string // public, non-deprecated functions cria does not bind
+	NewFuncs     []string       // public functions added since -old (not deprecated)
+	NewFields    []string       // fields added to mirrored structs since -old
+	NewEnumVals  []string       // values added to enums cria uses since -old
+	Unbound      []string       // public, non-deprecated functions cria does not bind
+	Intentional  map[string]int // unbound functions listed in unbound.txt, by category
+	HaveList     bool           // unbound.txt was given, so forgotten functions are errors
 	HaveBaseline bool
 }
 
 // HasErrors reports whether the binding needs attention.
 func (r Report) HasErrors() bool {
-	return len(r.Missing)+len(r.ChangedSigs)+len(r.StructErrors)+len(r.EnumErrors) > 0
+	return len(r.UnlistedUnbound)+len(r.StaleListed)+len(r.Missing)+len(r.ChangedSigs)+len(r.StructErrors)+len(r.EnumErrors) > 0
 }
 
 // Check compares header newSrc against the Go sources, and against oldSrc when it is not empty.
-func Check(newSrc, oldSrc string, goSources map[string]string) Report {
+// listed is the parsed unbound.txt (name -> category); when it is non-nil, every public function
+// must be either bound or listed, and listed functions must still be public and unbound.
+func Check(newSrc, oldSrc string, goSources map[string]string, listed map[string]string) Report {
 	funcs := ParseFuncs(newSrc)
 	types := TypeNames(newSrc)
 	used := UsedFromGo(goSources)
@@ -66,6 +72,29 @@ func Check(newSrc, oldSrc string, goSources map[string]string) Report {
 	for _, name := range sortedKeys(funcs) {
 		if !used[name] && !funcs[name].Deprecated {
 			r.Unbound = append(r.Unbound, name)
+		}
+	}
+
+	if listed != nil {
+		r.HaveList = true
+		r.Intentional = map[string]int{}
+		for _, name := range r.Unbound {
+			if cat, ok := listed[name]; ok {
+				r.Intentional[cat]++
+			} else {
+				r.UnlistedUnbound = append(r.UnlistedUnbound, name)
+			}
+		}
+		for _, name := range sortedKeys(listed) {
+			f, public := funcs[name]
+			switch {
+			case !public:
+				r.StaleListed = append(r.StaleListed, name+" (no longer in llama.h)")
+			case f.Deprecated:
+				r.StaleListed = append(r.StaleListed, name+" (now deprecated)")
+			case used[name]:
+				r.StaleListed = append(r.StaleListed, name+" (now bound: remove it from the list)")
+			}
 		}
 	}
 
@@ -176,6 +205,8 @@ func (r Report) Render(listUnbound bool) string {
 	} else {
 		sb.WriteString("\nNo broken or changed binding found.\n")
 	}
+	section(&sb, "ERROR: public functions neither bound nor listed in unbound.txt (bind them, or add `name  # category`)", r.UnlistedUnbound)
+	section(&sb, "ERROR: stale entries in unbound.txt", r.StaleListed)
 	section(&sb, "ERROR: used from Go but missing in llama.h", r.Missing)
 	section(&sb, "ERROR: signature of a bound function changed", r.ChangedSigs)
 	section(&sb, "ERROR: mirrored struct changed", r.StructErrors)
@@ -186,11 +217,26 @@ func (r Report) Render(listUnbound bool) string {
 	section(&sb, "INFO: new public functions upstream (not bound)", r.NewFuncs)
 	if listUnbound {
 		section(&sb, "Public functions not bound", r.Unbound)
+	} else if r.HaveList {
+		if len(r.Intentional) > 0 {
+			head, detail, _ := strings.Cut(categoryCounts(r.Intentional), "|")
+			fmt.Fprintf(&sb, "\n%s intentionally not bound (unbound.txt): %s.\n", head, detail)
+		}
 	} else if len(r.Unbound) > 0 {
 		fmt.Fprintf(&sb, "\n%d public functions are not bound (by prefix: %s). Use -unbound to list them.\n",
 			len(r.Unbound), groupCounts(r.Unbound))
 	}
 	return sb.String()
+}
+
+func categoryCounts(counts map[string]int) string {
+	total := 0
+	var parts []string
+	for _, k := range sortedKeys(counts) {
+		total += counts[k]
+		parts = append(parts, fmt.Sprintf("%s %d", k, counts[k]))
+	}
+	return fmt.Sprintf("**%d** public functions are", total) + "|" + strings.Join(parts, ", ")
 }
 
 func groupCounts(names []string) string {

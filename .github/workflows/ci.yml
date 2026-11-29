@@ -13,12 +13,19 @@ concurrency:
 
 jobs:
   vendor-drift:
-    # The committed internal/llamacpp must match scripts/vendor.sh output for VERSION.
+    # The committed internal/llamacpp must match scripts/vendor.sh output for VERSION, and every
+    # public llama.h function must be bound or listed in internal/tools/apicheck/unbound.txt.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: scripts/vendor.sh
       - run: git diff --exit-code && test -z "$(git status --porcelain)"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: API coverage (no forgotten or stale functions)
+        run: go run ./internal/tools/apicheck
 
   test:
     # PRs: Linux only (cheap) unless labeled `full-ci`. main / manual runs: full matrix.

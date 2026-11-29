@@ -1,0 +1,160 @@
+# Public llama.h functions that cria intentionally does not bind (yet).
+#
+# Format: `function_name  # category: reason`. internal/tools/apicheck fails when a public
+# upstream function is neither bound nor listed here, and when a listed function is now bound
+# or no longer public in llama.h (stale entry). Categories:
+#   planned: Mxx            will be bound in that roadmap milestone (see README); remove the line when it is
+#   experimental            unstable upstream API, deliberately skipped
+#   not planned: <why>      out of scope for cria
+#   deferred: <what>        wanted later, needs a design first
+
+# planned: M9: model metadata and misc getters
+llama_flash_attn_type_name  # planned: M9
+llama_ftype_name  # planned: M9
+llama_get_causal_attn  # planned: M9
+llama_get_model  # planned: M9
+llama_load_mode_from_str  # planned: M9
+llama_load_mode_name  # planned: M9
+llama_log_get  # planned: M9
+llama_max_parallel_sequences  # planned: M9
+llama_max_tensor_buft_overrides  # planned: M9
+llama_model_chat_template  # planned: M9
+llama_model_cls_label  # planned: M9
+llama_model_decoder_start_token  # planned: M9
+llama_model_ftype  # planned: M9
+llama_model_is_diffusion  # planned: M9
+llama_model_is_hybrid  # planned: M9
+llama_model_meta_arr_n  # planned: M9
+llama_model_meta_arr_str  # planned: M9
+llama_model_meta_count  # planned: M9
+llama_model_meta_key_by_index  # planned: M9
+llama_model_meta_key_str  # planned: M9
+llama_model_meta_val_str  # planned: M9
+llama_model_meta_val_str_by_index  # planned: M9
+llama_model_n_cls_out  # planned: M9
+llama_model_n_embd_inp  # planned: M9
+llama_model_n_embd_out  # planned: M9
+llama_model_n_swa  # planned: M9
+llama_model_rope_freq_scale_train  # planned: M9
+llama_model_rope_type  # planned: M9
+llama_n_ctx_seq  # planned: M9
+llama_n_rs_seq  # planned: M9
+llama_pooling_type  # planned: M9
+llama_vocab_get_suppress_tokens  # planned: M9
+
+# planned: M10: chat templates
+llama_chat_apply_template  # planned: M10
+llama_chat_builtin_templates  # planned: M10
+
+# planned: M11: performance counters and misc context setters
+llama_get_embeddings  # planned: M11
+llama_get_logits  # planned: M11
+llama_perf_context  # planned: M11
+llama_perf_context_print  # planned: M11
+llama_perf_context_reset  # planned: M11
+llama_perf_sampler  # planned: M11
+llama_perf_sampler_print  # planned: M11
+llama_perf_sampler_reset  # planned: M11
+llama_set_causal_attn  # planned: M11
+llama_set_embeddings  # planned: M11
+
+# planned: M12: state save/load (prompt cache, sessions)
+llama_state_get_data  # planned: M12
+llama_state_get_size  # planned: M12
+llama_state_load_file  # planned: M12
+llama_state_save_file  # planned: M12
+llama_state_seq_get_data  # planned: M12
+llama_state_seq_get_data_ext  # planned: M12
+llama_state_seq_get_size  # planned: M12
+llama_state_seq_get_size_ext  # planned: M12
+llama_state_seq_load_file  # planned: M12
+llama_state_seq_save_file  # planned: M12
+llama_state_seq_set_data  # planned: M12
+llama_state_seq_set_data_ext  # planned: M12
+llama_state_set_data  # planned: M12
+
+# planned: M13: more samplers (grammar, DRY, adaptive-p, infill) and sampler chain editing
+llama_sampler_apply  # planned: M13
+llama_sampler_chain_get  # planned: M13
+llama_sampler_chain_remove  # planned: M13
+llama_sampler_copy  # planned: M13
+llama_sampler_init_adaptive_p  # planned: M13
+llama_sampler_init_dry  # planned: M13
+llama_sampler_init_grammar  # planned: M13
+llama_sampler_init_grammar_lazy_patterns  # planned: M13
+llama_sampler_init_infill  # planned: M13
+
+# planned: M14: abort/progress/eval callbacks (cancellation)
+llama_set_abort_callback  # planned: M14
+
+# planned: M15: LoRA adapters and control vectors
+llama_adapter_get_alora_invocation_tokens  # planned: M15
+llama_adapter_get_alora_n_invocation_tokens  # planned: M15
+llama_adapter_lora_free  # planned: M15
+llama_adapter_lora_init  # planned: M15
+llama_adapter_meta_count  # planned: M15
+llama_adapter_meta_key_by_index  # planned: M15
+llama_adapter_meta_val_str  # planned: M15
+llama_adapter_meta_val_str_by_index  # planned: M15
+llama_set_adapter_cvec  # planned: M15
+llama_set_adapters_lora  # planned: M15
+
+# planned: M16: advanced loading (split files, NUMA)
+llama_model_load_from_splits  # planned: M16
+llama_numa_init  # planned: M16
+llama_split_path  # planned: M16
+llama_split_prefix  # planned: M16
+
+# planned: M17: quantize and save models
+llama_model_quantize  # planned: M17
+llama_model_quantize_default_params  # planned: M17
+llama_model_save_to_file  # planned: M17
+
+# experimental: MTP / nextn / DFlash speculative decoding, unstable upstream
+llama_batch_ext_add_embd_row  # experimental
+llama_batch_ext_set_embd_state  # experimental
+llama_batch_ext_set_embd_state_row  # experimental
+llama_get_ctx_other  # experimental
+llama_get_embeddings_layer_inp  # experimental
+llama_get_embeddings_nextn  # experimental
+llama_get_embeddings_nextn_ith  # experimental
+llama_get_embeddings_nextn_rows  # experimental
+llama_get_sampled_candidates_count_ith  # experimental
+llama_get_sampled_candidates_ith  # experimental
+llama_get_sampled_logits_count_ith  # experimental
+llama_get_sampled_logits_ith  # experimental
+llama_get_sampled_probs_count_ith  # experimental
+llama_get_sampled_probs_ith  # experimental
+llama_get_sampled_token_ith  # experimental
+llama_model_dflash_selector_top_k  # experimental
+llama_model_dflash_variant  # experimental
+llama_model_n_layer_nextn  # experimental
+llama_model_target_layer_ids  # experimental
+llama_model_target_layer_ids_n  # experimental
+llama_set_ctx_state_src  # experimental
+llama_set_embeddings_layer_inp  # experimental
+llama_set_embeddings_layer_inp_dev  # experimental
+llama_set_embeddings_nextn  # experimental
+llama_set_embeddings_nextn_dev  # experimental
+llama_set_embeddings_nextn_rows  # experimental
+llama_set_nextn_layer_offset  # experimental
+llama_set_sampler  # experimental
+llama_supports_embd_row  # experimental
+
+# not planned: training: fine-tuning / training is out of scope
+llama_opt_epoch  # not planned: training
+llama_opt_init  # not planned: training
+llama_opt_param_filter_all  # not planned: training
+
+# not planned: needs ggml: needs raw ggml, FILE* or device handles that cria does not expose
+llama_adapter_lora_init_from_file_ptr  # not planned: needs ggml
+llama_attach_threadpool  # not planned: needs ggml
+llama_detach_threadpool  # not planned: needs ggml
+llama_model_init_from_user  # not planned: needs ggml
+llama_model_load_from_file_ptr  # not planned: needs ggml
+llama_sampler_init  # not planned: needs ggml
+
+# deferred: multimodal: embedding (non-token) input, needs a multimodal design
+llama_batch_ext_add  # deferred: multimodal
+llama_batch_ext_add_embd  # deferred: multimodal
+llama_batch_ext_set_embd_token  # deferred: multimodal

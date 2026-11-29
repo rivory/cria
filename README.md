@@ -99,18 +99,40 @@ Every native object (`Model`, `Context`, `Batch`, `Sampler`) is freed with `Clos
 
 ## Roadmap
 
-- [x] Vendored, pinned llama.cpp compiled via cgo (`go get` works)
-- [x] CI on Linux, macOS Intel and macOS Apple Silicon
+cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 binds the rest of the useful surface. Every public llama.h function is either bound or listed, with a reason, in [`internal/tools/apicheck/unbound.txt`](internal/tools/apicheck/unbound.txt), and CI fails when one is forgotten.
+
+### Stage 1: inference loop (done)
+
+- [x] Vendored, pinned llama.cpp compiled via cgo (`go get` works, no cmake)
+- [x] CI on Linux, macOS Intel and macOS Apple Silicon, with a quantized-model integration test
 - [x] Backend init and logging
-- [x] Model and context (separate objects, as in llama.cpp)
+- [x] Model and context as separate objects, with params structs
 - [x] Vocab: tokenize / detokenize
-- [x] Batch and decode
-- [x] Logits and embeddings
-- [x] Samplers
+- [x] Batch and decode (`llama_process`), logits and embeddings
+- [x] Samplers: greedy, dist, top-k/p, min-p, typical, temperature, XTC, mirostat, penalties, logit bias
 - [x] KV cache / memory operations
-- [x] Leak detection helper for tests (`cria.LeakCheck`)
-- [x] Automatic llama.cpp updates (weekly PR)
-- [ ] Later: GPU backends (Metal, CUDA, Vulkan), Windows, chat templates, LoRA, state save/load
+- [x] Leak detection for tests (`cria.LeakCheck`)
+- [x] Monthly automatic llama.cpp update PRs, with an API drift report
+
+### Stage 2: the rest of llama.h
+
+- [ ] **M9** Model metadata and getters: metadata keys and values, chat template string, quantization type, RoPE and sliding-window info, pooling type, load-mode helpers
+- [ ] **M10** Chat templates: `llama_chat_apply_template` and the built-in template list, as a raw mirror (cria has no chat logic of its own)
+- [ ] **M11** Performance counters (context and sampler) and the remaining context setters
+- [ ] **M12** State save/load: whole-context and per-sequence, to memory or file (prompt cache, sessions)
+- [ ] **M13** More samplers: grammar (GBNF structured output, lazy patterns), DRY, adaptive-p, infill, sampler copy and chain editing
+- [ ] **M14** Callbacks: progress, abort and eval, so generation and model loading can be cancelled
+- [ ] **M15** LoRA adapters and control vectors
+- [ ] **M16** Advanced loading: split GGUF files, NUMA, tensor overrides
+- [ ] **M17** Quantize and save models
+
+### Later
+
+GPU backends (Metal, CUDA, Vulkan) behind build tags, Windows, embedding (multimodal) input, and a separate higher-level library on top of cria (prompts, chat, context management, agents).
+
+### Not planned
+
+Training (`llama_opt_*`), the experimental speculative-decoding (MTP / DFlash) and on-device sampling APIs (unstable upstream), and anything that needs raw ggml or `FILE*` handles.
 
 ## Testing
 
@@ -153,7 +175,7 @@ The vendored copy in `internal/llamacpp` is generated. Never edit it by hand. To
    git show HEAD:internal/llamacpp/upstream/include/llama.h > /tmp/llama-old.h   # HEAD still has the previous header until you commit the bump
    go run ./internal/tools/apicheck -old /tmp/llama-old.h
    ```
-   It reports, for the vendored `llama.h`: bound functions that were removed or whose signature changed, mirrored structs (`llama_model_params`, `llama_context_params`, ...) that lost or gained fields, enum values cria uses, newly deprecated functions, and new public functions that are not bound yet. It exits with status 1 when a binding is broken or must be reviewed. Without `-old` it only reports coverage (how many of the public functions are bound; `-unbound` lists the rest). New upstream source files in the allowlisted directories are picked up by `vendor.sh` automatically; new backends are not.
+   It reports, for the vendored `llama.h`: bound functions that were removed or whose signature changed, mirrored structs (`llama_model_params`, `llama_context_params`, ...) that lost or gained fields, enum values cria uses, newly deprecated functions, and new public functions that are not bound yet. It exits with status 1 when a binding is broken or must be reviewed, when a public function is neither bound nor listed in `internal/tools/apicheck/unbound.txt` (a forgotten function: bind it, or add `name  # category` with the reason), or when a listed function is now bound or gone (remove the entry). Without `-old` it only reports coverage (how many of the public functions are bound; `-unbound` lists the rest). New upstream source files in the allowlisted directories are picked up by `vendor.sh` automatically; new backends are not.
 6. Commit `VERSION` and `internal/llamacpp` (a separate commit for the generated tree keeps reviews readable) and open a PR. Add the `full-ci` label to run the macOS Intel, macOS arm64 and Linux builds. The `vendor-drift` job fails if the committed tree differs from `scripts/vendor.sh` output.
 
 If the build fails with a missing header or an undefined symbol, upstream probably added or moved a source file; adjust the allowlist in `scripts/vendor.sh`.
