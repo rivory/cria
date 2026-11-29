@@ -114,20 +114,22 @@ Every native object (`Model`, `Context`, `Batch`, `Sampler`) is freed with `Clos
 
 ## Testing
 
-Tests need a small GGUF model in `./models` (gitignored, never committed):
+Tests need small GGUF models in `./models` (gitignored, never committed; downloads are checked against pinned sha256 sums):
 
 ```sh
-scripts/fetch-test-models.sh
+scripts/fetch-test-models.sh          # unit tests: tiny model (1.2 MB)
+scripts/fetch-test-models.sh --all    # plus the integration tests: SmolLM2 (105 MB)
 go test ./...
 ```
 
-Why this model: tests use [`ggml-org/test-model-stories260K`](https://huggingface.co/ggml-org/test-model-stories260K) (1.2 MB, Llama architecture). It is published by the llama.cpp maintainers for exactly this purpose, so it downloads in a second, loads fast and is stable. Its limits: f32 only (no quantized kernels) and no chat template.
+Two models, two jobs:
 
-Planned: a heavier integration test with [`SmolLM2-135M-Instruct` Q4_K_M](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) (105 MB, Apache-2.0). It is quantized, so it exercises the AVX2 kernels, and it has a chat template. CI will cache the download.
+- **Unit tests** use [`ggml-org/test-model-stories260K`](https://huggingface.co/ggml-org/test-model-stories260K) (1.2 MB, f32, SPM tokenizer). It is published by the llama.cpp maintainers for exactly this purpose, so it downloads in a second, loads fast and is stable. Its limits: no quantized kernels, no BPE, no chat template.
+- **Integration tests** (`integration_test.go`) use [`SmolLM2-135M-Instruct` Q4_K_M](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) (105 MB, Apache-2.0): quantized weights (exercising the AVX2 / NEON kernels), a BPE tokenizer with special tokens, ChatML. They check that the model answers a question, stops at the end-of-turn token, and that seeded sampling is reproducible. They are skipped when the model is missing, unless `CRIA_REQUIRE_INTEGRATION` is set (CI sets it).
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main`, on pull requests (Linux only, unless the PR has the `full-ci` label) and on manual dispatch. `main` and `full-ci` runs use the full matrix: Linux x86_64, macOS Intel and macOS Apple Silicon. The compiled llama.cpp objects and the test model are cached, so the cold build only happens when `internal/llamacpp` changes. A separate job fails if the committed vendored tree differs from what `scripts/vendor.sh` produces.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main`, on pull requests (Linux only, unless the PR has the `full-ci` label) and on manual dispatch. `main` and `full-ci` runs use the full matrix: Linux x86_64, macOS Intel and macOS Apple Silicon. The compiled llama.cpp objects and the test models are cached, so the cold build only happens when `internal/llamacpp` changes. A separate job fails if the committed vendored tree differs from what `scripts/vendor.sh` produces.
 
 ## Maintainers
 
