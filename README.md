@@ -33,7 +33,28 @@ Planned: a heavier integration test with [`SmolLM2-135M-Instruct` Q4_K_M](https:
 
 ## Maintainers
 
-`scripts/vendor.sh` regenerates `internal/llamacpp` from the tag in `VERSION` (fetched from upstream into `~/.cache/cria`). To bump llama.cpp, edit `VERSION`, run the script, and commit.
+### Updating the vendored llama.cpp
+
+The vendored copy in `internal/llamacpp` is generated. Never edit it by hand. To update it manually:
+
+1. Pick a release tag from [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases). Every build is a tag named `bNNNN`; there is no separate "stable" channel. Newest tags: `git ls-remote --tags --refs https://github.com/ggml-org/llama.cpp | sed 's#.*/##' | grep -E '^b[0-9]+$' | sort -V | tail -3`
+2. Put the tag in `VERSION` (one line, e.g. `b12826`).
+3. Regenerate the vendored tree: `scripts/vendor.sh`. It shallow-fetches that tag into `~/.cache/cria/llama.cpp` (override with `CRIA_LLAMACPP_CACHE`), copies the CPU-backend allowlist, generates the version headers and the cgo stub files, and replaces `internal/llamacpp` atomically. It is idempotent: running it twice gives no diff.
+4. Check the build and tests: `scripts/fetch-test-models.sh && go vet ./... && go test ./...`. The first build compiles all of llama.cpp and takes several minutes.
+5. Review `git diff --stat`. If `internal/llamacpp/upstream/include/llama.h` changed, check whether any function cria binds was removed or changed, and fix the Go code. New upstream source files in the allowlisted directories are picked up automatically; new backends are not.
+6. Commit `VERSION` and `internal/llamacpp` (a separate commit for the generated tree keeps reviews readable) and open a PR. Add the `full-ci` label to run the macOS Intel, macOS arm64 and Linux builds. The `vendor-drift` job fails if the committed tree differs from `scripts/vendor.sh` output.
+
+If the build fails with a missing header or an undefined symbol, upstream probably added or moved a source file; adjust the allowlist in `scripts/vendor.sh`.
+
+### Updating Go dependencies
+
+```
+go get -u ./...
+go mod tidy
+go vet ./... && go test ./...
+```
+
+Commit `go.mod` and `go.sum`. The only direct dependency today is `testify` (tests only).
 
 ## Status
 
