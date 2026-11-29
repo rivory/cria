@@ -121,9 +121,17 @@ func (p ContextParams) toC() C.struct_llama_context_params {
 // Context holds the inference state (KV cache, compute buffers) for a Model (llama_context).
 // A Context is not safe for concurrent use. Close it before closing its Model.
 type Context struct {
-	ptr    *C.struct_llama_context
-	model  *Model
-	closed atomic.Bool
+	ptr     *C.struct_llama_context
+	model   *Model
+	closed  atomic.Bool
+	batches atomic.Int32 // open batches created from this context
+}
+
+func (c *Context) check() error {
+	if c == nil || c.closed.Load() {
+		return ErrClosed
+	}
+	return nil
 }
 
 // NewContext creates a context for model (llama_init_from_model).
@@ -140,9 +148,16 @@ func NewContext(model *Model, params ContextParams) (*Context, error) {
 	return &Context{ptr: ptr, model: model}, nil
 }
 
-// Close frees the context (llama_free). Closing twice is a no-op.
+// Close frees the context (llama_free). It returns ErrInUse, and frees nothing, while batches
+// created from the context are still open. Closing twice is a no-op.
 func (c *Context) Close() error {
-	if c == nil || !c.closed.CompareAndSwap(false, true) {
+	if c == nil || c.closed.Load() {
+		return nil
+	}
+	if c.batches.Load() > 0 {
+		return ErrInUse
+	}
+	if !c.closed.CompareAndSwap(false, true) {
 		return nil
 	}
 	C.llama_free(c.ptr)

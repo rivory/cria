@@ -69,8 +69,8 @@ defer ctx.Close() // deferred last-in first-out: the context closes before its m
 - [x] Backend init and logging
 - [x] Model and context (separate objects, as in llama.cpp)
 - [x] Vocab: tokenize / detokenize
-- [ ] Batch and decode
-- [ ] Logits and embeddings
+- [x] Batch and decode
+- [x] Logits and embeddings
 - [ ] Samplers
 - [ ] KV cache / memory operations
 - [x] Leak detection helper for tests (`cria.LeakCheck`)

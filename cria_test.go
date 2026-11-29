@@ -12,9 +12,13 @@ const testModel = "models/stories260K-f32.gguf"
 func TestMain(m *testing.M) {
 	code := m.Run()
 	if code == 0 {
-		if live := LiveHandles(); live["model"] != 0 || live["context"] != 0 {
-			fmt.Fprintf(os.Stderr, "cria: leaked native handles after tests: %v\n", live)
-			code = 1
+		for kind, n := range LiveHandles() {
+			if n != 0 {
+				fmt.Fprintf(os.Stderr, "cria: leaked native handles after tests: %v\n", LiveHandles())
+				code = 1
+				break
+			}
+			_ = kind
 		}
 	}
 	os.Exit(code)

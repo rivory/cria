@@ -12,3 +12,16 @@ var (
 	// ErrInUse is returned by Model.Close while contexts created from it are still open.
 	ErrInUse = errors.New("cria: model still has open contexts")
 )
+
+// Errors from batches and llama_process (decode/encode).
+var (
+	ErrBatchFull     = errors.New("cria: batch is full")
+	ErrInvalidToken  = errors.New("cria: invalid token")
+	ErrInvalidSeq    = errors.New("cria: invalid sequence id")
+	ErrInvalidIndex  = errors.New("cria: invalid batch index")
+	ErrNoKVSlot      = errors.New("cria: could not find a KV slot for the batch (reduce its size or increase the context)")
+	ErrAborted       = errors.New("cria: processing aborted")
+	ErrInvalidBatch  = errors.New("cria: invalid input batch")
+	ErrProcessFailed = errors.New("cria: processing failed")
+	ErrNoOutput      = errors.New("cria: no output for this index (was logits requested for it?)")
+)
