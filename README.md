@@ -107,7 +107,7 @@ Every native object (`Model`, `Context`, `Batch`, `Sampler`) is freed with `Clos
 - [x] Batch and decode
 - [x] Logits and embeddings
 - [x] Samplers
-- [ ] KV cache / memory operations
+- [x] KV cache / memory operations
 - [x] Leak detection helper for tests (`cria.LeakCheck`)
 - [ ] Automatic llama.cpp updates
 - [ ] Later: GPU backends (Metal, CUDA, Vulkan), Windows, chat templates, LoRA, state save/load
