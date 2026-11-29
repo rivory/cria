@@ -1,0 +1,145 @@
+name: update-llamacpp
+
+# Weekly check for a newer llama.cpp release. When there is one, regenerate the vendored tree,
+# compare llama.h with what cria binds (internal/tools/apicheck), run the tests and open a PR
+# with the report. The PR is a draft when the API check or the tests need attention.
+#
+# One-time setup:
+#   1. Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+#   2. Optional but recommended: a fine-grained token (contents + pull requests: write) in the
+#      secret UPDATE_TOKEN. A PR opened with the default GITHUB_TOKEN does not trigger other
+#      workflows, so without it the full CI matrix does not start by itself (close and reopen
+#      the PR to start it).
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC; llama.cpp tags several builds a day, so not per tag
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "llama.cpp tag to update to (default: the newest bNNNN)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-llamacpp
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Find the target tag
+        id: tag
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          current="$(tr -d '[:space:]' < VERSION)"
+          target="${TAG_INPUT:-$(scripts/latest-llamacpp-tag.sh)}"
+          if ! [[ "$target" =~ ^b[0-9]+$ ]]; then
+            echo "invalid tag: '$target'" >&2
+            exit 1
+          fi
+          newest="$(printf '%s\n%s\n' "$current" "$target" | sort -V | tail -1)"
+          if [ "$target" = "$current" ] || [ "$newest" != "$target" ]; then
+            echo "llama.cpp is up to date ($current, newest is $target)"
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "updating $current -> $target"
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+      - name: Vendor the new version
+        if: steps.tag.outputs.update == 'true'
+        run: |
+          cp internal/llamacpp/upstream/include/llama.h "$RUNNER_TEMP/llama-old.h"
+          echo "${{ steps.tag.outputs.target }}" > VERSION
+          sed -i "s/llama\.cpp-b[0-9]*-8A2BE2/llama.cpp-${{ steps.tag.outputs.target }}-8A2BE2/" README.md
+          scripts/vendor.sh
+
+      - name: Check the llama.h API
+        if: steps.tag.outputs.update == 'true'
+        id: api
+        run: |
+          set +e
+          go run ./internal/tools/apicheck -old "$RUNNER_TEMP/llama-old.h" > "$RUNNER_TEMP/api-report.md"
+          code=$?
+          cat "$RUNNER_TEMP/api-report.md"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Build and test
+        if: steps.tag.outputs.update == 'true'
+        id: test
+        continue-on-error: true
+        env:
+          CRIA_REQUIRE_INTEGRATION: "1"
+        run: |
+          scripts/fetch-test-models.sh --all
+          go vet ./...
+          go test ./...
+
+      - name: Write the PR description
+        if: steps.tag.outputs.update == 'true'
+        env:
+          CURRENT: ${{ steps.tag.outputs.current }}
+          TARGET: ${{ steps.tag.outputs.target }}
+          API_CODE: ${{ steps.api.outputs.code }}
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$API_CODE" = "0" ]; then api="no broken or changed binding found"; else api="**needs attention** (see the report below)"; fi
+          if [ "$TEST_OUTCOME" = "success" ]; then tests="passed (vet + tests incl. SmolLM2 integration tests, Linux x86_64)"; else tests="**FAILED**, see the workflow run"; fi
+          {
+            echo "## Summary"
+            echo "Updates the vendored llama.cpp from \`$CURRENT\` to \`$TARGET\`. Opened automatically by the \`update-llamacpp\` workflow ($RUN_URL)."
+            echo
+            echo "## Why"
+            echo "Keeps cria close to upstream: llama.cpp ships new model architectures and fixes continuously, and an old pin means new models fail to load."
+            echo
+            echo "## How"
+            echo "- \`VERSION\` set to \`$TARGET\`, then \`scripts/vendor.sh\` regenerated \`internal/llamacpp\` (generated, marked \`linguist-generated\`); README badge updated."
+            echo "- \`go run ./internal/tools/apicheck -old <previous llama.h>\` compared the C API with what cria binds."
+            echo
+            echo "## Evidence"
+            echo "- API check: $api"
+            echo "- Build and tests: $tests"
+            echo
+            echo "## Review notes"
+            echo "- Skip \`internal/llamacpp/\` (generated); read the API report below first."
+            echo "- This PR is a **draft** when the API check or the tests need attention. If \`llama.h\` changed a function or struct cria binds, fix the Go binding in this branch before merging."
+            echo "- Add the \`full-ci\` label (or close and reopen the PR if checks did not start) to run macOS Intel, macOS arm64 and Linux."
+            echo
+            echo "## Not verified / risks"
+            echo "- Only Linux x86_64 ran in the update workflow; macOS results come from the \`full-ci\` run."
+            echo "- New public functions upstream are listed below but are not bound automatically."
+            echo
+            cat "$RUNNER_TEMP/api-report.md"
+          } > "$RUNNER_TEMP/pr-body.md"
+
+      - name: Open the pull request
+        if: steps.tag.outputs.update == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: update/llama-${{ steps.tag.outputs.target }}
+          delete-branch: true
+          commit-message: "build: update llama.cpp to ${{ steps.tag.outputs.target }}"
+          title: "build: update llama.cpp to ${{ steps.tag.outputs.target }}"
+          body-path: ${{ runner.temp }}/pr-body.md
+          labels: full-ci
+          draft: ${{ steps.api.outputs.code != '0' || steps.test.outcome != 'success' }}
