@@ -68,7 +68,7 @@ jobs:
         run: |
           cp internal/llamacpp/upstream/include/llama.h "$RUNNER_TEMP/llama-old.h"
           echo "${{ steps.tag.outputs.target }}" > VERSION
-          sed -i "s/llama\.cpp-b[0-9]*-8A2BE2/llama.cpp-${{ steps.tag.outputs.target }}-8A2BE2/" README.md
+          sed -i.bak "s/llama\.cpp-b[0-9]*-8A2BE2/llama.cpp-${{ steps.tag.outputs.target }}-8A2BE2/" README.md && rm README.md.bak
           scripts/vendor.sh
 
       - name: Check the llama.h API
