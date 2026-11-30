@@ -121,7 +121,7 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 bi
 - [x] **M11** Performance counters (context and sampler) and the remaining context setters
 - [ ] **M12** State save/load: whole-context and per-sequence, to memory or file (prompt cache, sessions)
 - [ ] **M13** More samplers: grammar (GBNF structured output, lazy patterns), DRY, adaptive-p, infill, sampler copy and chain editing
-- [ ] **M14** Callbacks: progress, abort and eval, so generation and model loading can be cancelled
+- [x] **M14** Callbacks: model-load progress and abort (cancel generation or loading from a Go `context.Context`); the ggml eval callback is not bound because it needs ggml tensor types
 - [ ] **M15** LoRA adapters and control vectors
 - [ ] **M16** Advanced loading: split GGUF files, NUMA, tensor overrides
 - [ ] **M17** Quantize and save models

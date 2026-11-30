@@ -292,6 +292,7 @@ func (c *Context) checkBatch(b *Batch) error {
 // LogitsAll and EmbeddingsAll (llama.cpp does not report the number of outputs).
 func (c *Context) process(kind C.enum_llama_process_type, b *Batch) error {
 	err := processErr(int(C.llama_process(c.ptr, kind, b.ptr)))
+	c.abort.rethrow() // a panic in the abort callback surfaces here, outside the C frames
 	if err != nil {
 		c.nOutputs = 0
 		return err

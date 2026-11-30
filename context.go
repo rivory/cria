@@ -4,6 +4,7 @@ package cria
 import "C"
 
 import (
+	"runtime/cgo"
 	"strconv"
 	"sync/atomic"
 )
@@ -140,6 +141,10 @@ type Context struct {
 	batches  atomic.Int32 // open batches created from this context
 	nVocab   int          // cached vocabulary size (logits row length)
 	nOutputs int          // outputs produced by the last Decode/Encode, bounds LogitsAll/EmbeddingsAll
+
+	abort       *callback // see SetAbortCallback
+	abortHandle cgo.Handle
+	abortCell   *C.uintptr_t
 }
 
 // live reports whether the context is open. Getters return a zero value on a closed Context.
@@ -185,6 +190,7 @@ func (c *Context) Close() error {
 	}
 	C.llama_free(c.ptr)
 	c.ptr = nil
+	c.releaseAbort()
 	c.model.contexts.Add(-1)
 	liveContexts.Add(-1)
 	return nil

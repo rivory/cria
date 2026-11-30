@@ -1,8 +1,11 @@
 package cria_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/rivory/cria"
 )
@@ -72,4 +75,35 @@ func ExampleChatApplyTemplate() {
 	// <|im_start|>user
 	// Hello<|im_end|>
 	// <|im_start|>assistant
+}
+
+// Cancel a decode from a Go context: llama.cpp polls the callback after every compute-graph node,
+// so a long prompt stops within milliseconds of the cancellation.
+func ExampleContext_SetAbortCallback() {
+	model, err := cria.LoadModel("models/stories260K-f32.gguf", cria.ModelParams{
+		// cancel a slow model load the same way
+		Progress: func(progress float32) bool { return true },
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer model.Close()
+	ctx, err := cria.NewContext(model, cria.DefaultContextParams())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer ctx.Close()
+
+	goCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := ctx.SetAbortCallback(func() bool { return goCtx.Err() != nil }); err != nil {
+		log.Fatal(err)
+	}
+
+	batch, _ := cria.NewBatch(ctx)
+	defer batch.Close()
+	// ... add the prompt tokens to the batch, then:
+	if err := ctx.Decode(batch); errors.Is(err, cria.ErrAborted) {
+		fmt.Println("cancelled; the processed part of the batch is still in the KV cache")
+	}
 }

@@ -1,11 +1,17 @@
 package cria
 
-// #include <stdlib.h>
-// #include "llama.h"
+/*
+#include <stdbool.h>
+#include <stdlib.h>
+#include "llama.h"
+
+bool cria_progress_trampoline(float progress, void *data); // cria_callbacks.c
+*/
 import "C"
 
 import (
 	"fmt"
+	"runtime/cgo"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -74,6 +80,12 @@ type ModelParams struct {
 	UseExtraBufts bool // use extra buffer types (weight repacking)
 	NoHost        bool // bypass host buffer
 	NoAlloc       bool // only load metadata
+
+	// Progress, when set, is called while the model loads with a value from 0 to 1
+	// (llama_progress_callback). Return false to cancel the load, which then fails with
+	// ErrAborted. It runs on the goroutine that called LoadModel; a panic in it cancels the load
+	// and is re-raised from LoadModel.
+	Progress func(progress float32) bool
 }
 
 // DefaultModelParams returns llama_model_default_params.
@@ -135,8 +147,26 @@ func LoadModel(path string, params ModelParams) (*Model, error) {
 	cpath := C.CString(path)
 	defer C.free(unsafe.Pointer(cpath))
 
-	ptr := C.llama_model_load_from_file(cpath, params.toC())
+	cparams := params.toC()
+	var cb *callback
+	if params.Progress != nil {
+		cb = &callback{progress: params.Progress}
+		h := cgo.NewHandle(cb)
+		cell := handleCell(h)
+		defer func() {
+			C.free(unsafe.Pointer(cell))
+			h.Delete()
+		}()
+		cparams.progress_callback = C.llama_progress_callback(C.cria_progress_trampoline)
+		cparams.progress_callback_user_data = unsafe.Pointer(cell)
+	}
+
+	ptr := C.llama_model_load_from_file(cpath, cparams)
+	cb.rethrow()
 	if ptr == nil {
+		if cb != nil && cb.stopped {
+			return nil, fmt.Errorf("%w: %s", ErrAborted, path)
+		}
 		return nil, fmt.Errorf("%w: %s", ErrModelLoad, path)
 	}
 	liveModels.Add(1)
