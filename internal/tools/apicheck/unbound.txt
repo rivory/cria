@@ -5,46 +5,8 @@
 # or no longer public in llama.h (stale entry). Categories:
 #   planned: Mxx            will be bound in that roadmap milestone (see README); remove the line when it is
 #   experimental            unstable upstream API, deliberately skipped
-#   not planned: <why>      out of scope for cria
+#   not planned: <why>      out of scope for cria (including redundant: Go already keeps this state)
 #   deferred: <what>        wanted later, needs a design first
-
-# planned: M9: model metadata and misc getters
-llama_flash_attn_type_name  # planned: M9
-llama_ftype_name  # planned: M9
-llama_get_causal_attn  # planned: M9
-llama_get_model  # planned: M9
-llama_load_mode_from_str  # planned: M9
-llama_load_mode_name  # planned: M9
-llama_log_get  # planned: M9
-llama_max_parallel_sequences  # planned: M9
-llama_max_tensor_buft_overrides  # planned: M9
-llama_model_chat_template  # planned: M9
-llama_model_cls_label  # planned: M9
-llama_model_decoder_start_token  # planned: M9
-llama_model_ftype  # planned: M9
-llama_model_is_diffusion  # planned: M9
-llama_model_is_hybrid  # planned: M9
-llama_model_meta_arr_n  # planned: M9
-llama_model_meta_arr_str  # planned: M9
-llama_model_meta_count  # planned: M9
-llama_model_meta_key_by_index  # planned: M9
-llama_model_meta_key_str  # planned: M9
-llama_model_meta_val_str  # planned: M9
-llama_model_meta_val_str_by_index  # planned: M9
-llama_model_n_cls_out  # planned: M9
-llama_model_n_embd_inp  # planned: M9
-llama_model_n_embd_out  # planned: M9
-llama_model_n_swa  # planned: M9
-llama_model_rope_freq_scale_train  # planned: M9
-llama_model_rope_type  # planned: M9
-llama_n_ctx_seq  # planned: M9
-llama_n_rs_seq  # planned: M9
-llama_pooling_type  # planned: M9
-llama_vocab_get_suppress_tokens  # planned: M9
-
-# planned: M10: chat templates
-llama_chat_apply_template  # planned: M10
-llama_chat_builtin_templates  # planned: M10
 
 # planned: M11: performance counters and misc context setters
 llama_get_embeddings  # planned: M11
@@ -109,6 +71,10 @@ llama_split_prefix  # planned: M16
 llama_model_quantize  # planned: M17
 llama_model_quantize_default_params  # planned: M17
 llama_model_save_to_file  # planned: M17
+
+# not planned: redundant: the Go objects keep a model reference and the logger state themselves
+llama_get_model  # not planned: redundant
+llama_log_get  # not planned: redundant
 
 # experimental: MTP / nextn / DFlash speculative decoding, unstable upstream
 llama_batch_ext_add_embd_row  # experimental

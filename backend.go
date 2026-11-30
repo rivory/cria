@@ -33,3 +33,9 @@ func SupportsGPUOffload() bool { return bool(C.llama_supports_gpu_offload()) }
 
 // SupportsRPC reports whether RPC backends are supported (llama_supports_rpc).
 func SupportsRPC() bool { return bool(C.llama_supports_rpc()) }
+
+// MaxParallelSequences is the maximum number of sequences a context supports (llama_max_parallel_sequences).
+func MaxParallelSequences() int { return int(C.llama_max_parallel_sequences()) }
+
+// MaxTensorBuftOverrides is the maximum number of tensor buffer type overrides (llama_max_tensor_buft_overrides).
+func MaxTensorBuftOverrides() int { return int(C.llama_max_tensor_buft_overrides()) }

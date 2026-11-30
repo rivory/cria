@@ -6,6 +6,7 @@ import "C"
 
 import (
 	"fmt"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -22,6 +23,34 @@ const (
 	LoadModeMmapMlock LoadMode = C.LLAMA_LOAD_MODE_MMAP_MLOCK
 	LoadModeDirectIO  LoadMode = C.LLAMA_LOAD_MODE_DIRECT_IO
 )
+
+var loadModes = []LoadMode{LoadModeAuto, LoadModeNone, LoadModeMmap, LoadModeMlock, LoadModeMmapMlock, LoadModeDirectIO}
+
+// String returns the mode's name, e.g. "mmap" (llama_load_mode_name). llama.cpp aborts on an
+// unknown value, so those are rendered as "LoadMode(n)" without calling it.
+func (m LoadMode) String() string {
+	for _, known := range loadModes {
+		if m == known {
+			return C.GoString(C.llama_load_mode_name(C.enum_llama_load_mode(m)))
+		}
+	}
+	return "LoadMode(" + strconv.Itoa(int(m)) + ")"
+}
+
+// ParseLoadMode converts a name such as "mmap" or "mmap+mlock" to a LoadMode
+// (llama_load_mode_from_str). llama.cpp aborts on an unknown name, so the name is checked first
+// and an unknown one returns ErrInvalidArgument.
+func ParseLoadMode(s string) (LoadMode, error) {
+	for _, known := range loadModes {
+		if known.String() != s {
+			continue
+		}
+		cs := C.CString(s)
+		defer C.free(unsafe.Pointer(cs))
+		return LoadMode(C.llama_load_mode_from_str(cs)), nil
+	}
+	return LoadModeAuto, ErrInvalidArgument
+}
 
 // SplitMode selects how a model is split across GPUs (llama_split_mode).
 type SplitMode int

@@ -3,7 +3,10 @@ package cria
 // #include "llama.h"
 import "C"
 
-import "sync/atomic"
+import (
+	"strconv"
+	"sync/atomic"
+)
 
 // PoolingType selects how embeddings are pooled per sequence (llama_pooling_type).
 type PoolingType int
@@ -45,6 +48,16 @@ const (
 	RopeScalingYarn        RopeScalingType = C.LLAMA_ROPE_SCALING_TYPE_YARN
 	RopeScalingLongRope    RopeScalingType = C.LLAMA_ROPE_SCALING_TYPE_LONGROPE
 )
+
+// String returns the setting's name (llama_flash_attn_type_name). llama.cpp aborts on an unknown
+// value, so those are rendered as "FlashAttnType(n)" without calling it.
+func (t FlashAttnType) String() string {
+	switch t {
+	case FlashAttnAuto, FlashAttnDisabled, FlashAttnEnabled:
+		return C.GoString(C.llama_flash_attn_type_name(C.enum_llama_flash_attn_type(t)))
+	}
+	return "FlashAttnType(" + strconv.Itoa(int(t)) + ")"
+}
 
 // ContextParams mirrors the commonly used fields of llama_context_params. Start from
 // DefaultContextParams and change what you need; fields not listed here (callbacks, experimental
