@@ -8,18 +8,6 @@
 #   not planned: <why>      out of scope for cria (including redundant: Go already keeps this state)
 #   deferred: <what>        wanted later, needs a design first
 
-# planned: M11: performance counters and misc context setters
-llama_get_embeddings  # planned: M11
-llama_get_logits  # planned: M11
-llama_perf_context  # planned: M11
-llama_perf_context_print  # planned: M11
-llama_perf_context_reset  # planned: M11
-llama_perf_sampler  # planned: M11
-llama_perf_sampler_print  # planned: M11
-llama_perf_sampler_reset  # planned: M11
-llama_set_causal_attn  # planned: M11
-llama_set_embeddings  # planned: M11
-
 # planned: M12: state save/load (prompt cache, sessions)
 llama_state_get_data  # planned: M12
 llama_state_get_size  # planned: M12
