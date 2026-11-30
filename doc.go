@@ -1,8 +1,13 @@
 // Package cria is a thin Go binding of llama.cpp: it mirrors llama.h and has no opinion on
 // prompts, chat templates or context management.
 //
-// Native objects (Model, Context, ...) are freed with Close. Close is idempotent. A Model must
-// outlive its Contexts: close every Context first. Contexts and samplers are not safe for
+// Native objects (Model, Context, Batch, Sampler, ...) are freed with Close. Close is idempotent.
+// A Model must outlive its Contexts, and a Context its Batches: close in the reverse order of
+// creation, or Close returns ErrInUse and frees nothing.
+//
+// Using an object after Close is safe: methods that return an error return ErrClosed, and getters
+// return a zero value (a Vocab goes dead with its Model). Passing a Batch to a Context that did
+// not create it returns ErrInvalidBatch. Contexts, batches and samplers are not safe for
 // concurrent use; use one goroutine per object, or add your own locking.
 //
 // llama.cpp itself is vendored under internal/llamacpp and compiled by cgo as part of the build.

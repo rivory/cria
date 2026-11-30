@@ -60,12 +60,12 @@ func readString(fill func(buf *C.char, size C.size_t) C.int32_t) (string, bool) 
 	}
 }
 
-// Metadata getters read from a loaded model; using a closed Model is invalid, as for the other
-// Model methods.
-
 // Meta returns the GGUF metadata value for key as a string (llama_model_meta_val_str). Array
 // values are not supported.
 func (m *Model) Meta(key string) (string, bool) {
+	if !m.live() {
+		return "", false
+	}
 	ckey := C.CString(key)
 	defer C.free(unsafe.Pointer(ckey))
 	return readString(func(buf *C.char, size C.size_t) C.int32_t {
@@ -74,10 +74,18 @@ func (m *Model) Meta(key string) (string, bool) {
 }
 
 // MetaCount is the number of metadata key/value pairs (llama_model_meta_count).
-func (m *Model) MetaCount() int { return int(C.llama_model_meta_count(m.ptr)) }
+func (m *Model) MetaCount() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_meta_count(m.ptr))
+}
 
 // MetaKeyAt returns the i-th metadata key (llama_model_meta_key_by_index); false when i is out of range.
 func (m *Model) MetaKeyAt(i int) (string, bool) {
+	if !m.live() {
+		return "", false
+	}
 	return readString(func(buf *C.char, size C.size_t) C.int32_t {
 		return C.llama_model_meta_key_by_index(m.ptr, C.int32_t(i), buf, size)
 	})
@@ -85,6 +93,9 @@ func (m *Model) MetaKeyAt(i int) (string, bool) {
 
 // MetaValueAt returns the i-th metadata value (llama_model_meta_val_str_by_index); false when i is out of range.
 func (m *Model) MetaValueAt(i int) (string, bool) {
+	if !m.live() {
+		return "", false
+	}
 	return readString(func(buf *C.char, size C.size_t) C.int32_t {
 		return C.llama_model_meta_val_str_by_index(m.ptr, C.int32_t(i), buf, size)
 	})
@@ -93,6 +104,9 @@ func (m *Model) MetaValueAt(i int) (string, bool) {
 // MetaArrayLen returns the length of a string-array metadata value, or -1 when there is no such
 // array (llama_model_meta_arr_n). Only a few keys are kept by llama.cpp (tokenizer.tts_dict*).
 func (m *Model) MetaArrayLen(key string) int {
+	if !m.live() {
+		return -1
+	}
 	ckey := C.CString(key)
 	defer C.free(unsafe.Pointer(ckey))
 	return int(C.llama_model_meta_arr_n(m.ptr, ckey))
@@ -100,6 +114,9 @@ func (m *Model) MetaArrayLen(key string) int {
 
 // MetaArrayAt returns element i of a string-array metadata value (llama_model_meta_arr_str).
 func (m *Model) MetaArrayAt(key string, i int) (string, bool) {
+	if !m.live() {
+		return "", false
+	}
 	ckey := C.CString(key)
 	defer C.free(unsafe.Pointer(ckey))
 	p := C.llama_model_meta_arr_str(m.ptr, ckey, C.int32_t(i))
@@ -113,6 +130,9 @@ func (m *Model) MetaArrayAt(key string, i int) (string, bool) {
 // name selects the default template; other names select named templates such as "tool_use".
 // It returns false when the model has none. Pass the result to ChatApplyTemplate.
 func (m *Model) ChatTemplate(name string) (string, bool) {
+	if !m.live() {
+		return "", false
+	}
 	var cname *C.char
 	if name != "" {
 		cname = C.CString(name)
@@ -126,32 +146,68 @@ func (m *Model) ChatTemplate(name string) (string, bool) {
 }
 
 // FType is the model's file type, i.e. its quantization (llama_model_ftype).
-func (m *Model) FType() FType { return FType(C.llama_model_ftype(m.ptr)) }
+func (m *Model) FType() FType {
+	if !m.live() {
+		return 0
+	}
+	return FType(C.llama_model_ftype(m.ptr))
+}
 
 // RopeType is the RoPE variant the model uses (llama_model_rope_type).
-func (m *Model) RopeType() RopeType { return RopeType(C.llama_model_rope_type(m.ptr)) }
+func (m *Model) RopeType() RopeType {
+	if !m.live() {
+		return RopeTypeNone
+	}
+	return RopeType(C.llama_model_rope_type(m.ptr))
+}
 
 // RopeFreqScaleTrain is the RoPE frequency scaling factor from training (llama_model_rope_freq_scale_train).
 func (m *Model) RopeFreqScaleTrain() float32 {
+	if !m.live() {
+		return 0
+	}
 	return float32(C.llama_model_rope_freq_scale_train(m.ptr))
 }
 
 // NSWA is the sliding-window attention size, 0 when the model has none (llama_model_n_swa).
-func (m *Model) NSWA() int { return int(C.llama_model_n_swa(m.ptr)) }
+func (m *Model) NSWA() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_swa(m.ptr))
+}
 
 // NEmbdInp is the size of an input embedding (llama_model_n_embd_inp).
-func (m *Model) NEmbdInp() int { return int(C.llama_model_n_embd_inp(m.ptr)) }
+func (m *Model) NEmbdInp() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_embd_inp(m.ptr))
+}
 
 // NEmbdOut is the size of an output embedding (llama_model_n_embd_out).
-func (m *Model) NEmbdOut() int { return int(C.llama_model_n_embd_out(m.ptr)) }
+func (m *Model) NEmbdOut() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_embd_out(m.ptr))
+}
 
 // NClsOut is the number of classifier outputs; only meaningful for classifier models
 // (llama_model_n_cls_out).
-func (m *Model) NClsOut() int { return int(C.llama_model_n_cls_out(m.ptr)) }
+func (m *Model) NClsOut() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_cls_out(m.ptr))
+}
 
 // ClsLabel returns the label of classifier output i, false when the model gives none
 // (llama_model_cls_label).
 func (m *Model) ClsLabel(i int) (string, bool) {
+	if !m.live() {
+		return "", false
+	}
 	if i < 0 {
 		return "", false
 	}
@@ -163,30 +219,68 @@ func (m *Model) ClsLabel(i int) (string, bool) {
 }
 
 // IsHybrid reports whether the model mixes attention and recurrent layers (llama_model_is_hybrid).
-func (m *Model) IsHybrid() bool { return bool(C.llama_model_is_hybrid(m.ptr)) }
+func (m *Model) IsHybrid() bool {
+	if !m.live() {
+		return false
+	}
+	return bool(C.llama_model_is_hybrid(m.ptr))
+}
 
 // IsDiffusion reports whether the model is diffusion-based (llama_model_is_diffusion).
-func (m *Model) IsDiffusion() bool { return bool(C.llama_model_is_diffusion(m.ptr)) }
+func (m *Model) IsDiffusion() bool {
+	if !m.live() {
+		return false
+	}
+	return bool(C.llama_model_is_diffusion(m.ptr))
+}
 
 // DecoderStartToken is the token an encoder-decoder model's decoder must start with, TokenNull
 // for other models (llama_model_decoder_start_token).
-func (m *Model) DecoderStartToken() Token { return Token(C.llama_model_decoder_start_token(m.ptr)) }
+func (m *Model) DecoderStartToken() Token {
+	if !m.live() {
+		return TokenNull
+	}
+	return Token(C.llama_model_decoder_start_token(m.ptr))
+}
 
 // NCtxSeq is the context size available to one sequence (llama_n_ctx_seq).
-func (c *Context) NCtxSeq() uint32 { return uint32(C.llama_n_ctx_seq(c.ptr)) }
+func (c *Context) NCtxSeq() uint32 {
+	if !c.live() {
+		return 0
+	}
+	return uint32(C.llama_n_ctx_seq(c.ptr))
+}
 
 // NRsSeq is the number of recurrent-state snapshots per sequence (llama_n_rs_seq).
-func (c *Context) NRsSeq() uint32 { return uint32(C.llama_n_rs_seq(c.ptr)) }
+func (c *Context) NRsSeq() uint32 {
+	if !c.live() {
+		return 0
+	}
+	return uint32(C.llama_n_rs_seq(c.ptr))
+}
 
 // PoolingType is the pooling the context uses for embeddings (llama_pooling_type).
-func (c *Context) PoolingType() PoolingType { return PoolingType(C.llama_pooling_type(c.ptr)) }
+func (c *Context) PoolingType() PoolingType {
+	if !c.live() {
+		return PoolingUnspecified
+	}
+	return PoolingType(C.llama_pooling_type(c.ptr))
+}
 
 // CausalAttn reports whether the context uses causal attention (llama_get_causal_attn).
-func (c *Context) CausalAttn() bool { return bool(C.llama_get_causal_attn(c.ptr)) }
+func (c *Context) CausalAttn() bool {
+	if !c.live() {
+		return false
+	}
+	return bool(C.llama_get_causal_attn(c.ptr))
+}
 
 // SuppressTokens returns the model's suppress tokens, which should not be generated
 // (llama_vocab_get_suppress_tokens), or nil when it has none.
 func (v *Vocab) SuppressTokens() []Token {
+	if !v.live() {
+		return nil
+	}
 	var n C.int32_t
 	p := C.llama_vocab_get_suppress_tokens(v.ptr, &n)
 	if p == nil || n <= 0 {

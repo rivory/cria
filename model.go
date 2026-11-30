@@ -161,6 +161,10 @@ func (m *Model) Close() error {
 	return nil
 }
 
+// live reports whether the model is open. Getters return a zero value on a closed Model instead
+// of passing a freed pointer to llama.cpp.
+func (m *Model) live() bool { return m != nil && !m.closed.Load() }
+
 func (m *Model) check() error {
 	if m == nil || m.closed.Load() {
 		return ErrClosed
@@ -169,37 +173,90 @@ func (m *Model) check() error {
 }
 
 // NCtxTrain is the context size the model was trained with.
-func (m *Model) NCtxTrain() int { return int(C.llama_model_n_ctx_train(m.ptr)) }
+func (m *Model) NCtxTrain() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_ctx_train(m.ptr))
+}
 
 // NEmbd is the embedding size.
-func (m *Model) NEmbd() int { return int(C.llama_model_n_embd(m.ptr)) }
+func (m *Model) NEmbd() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_embd(m.ptr))
+}
 
 // NLayer is the number of layers.
-func (m *Model) NLayer() int { return int(C.llama_model_n_layer(m.ptr)) }
+func (m *Model) NLayer() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_layer(m.ptr))
+}
 
 // NHead is the number of attention heads.
-func (m *Model) NHead() int { return int(C.llama_model_n_head(m.ptr)) }
+func (m *Model) NHead() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_head(m.ptr))
+}
 
 // NHeadKV is the number of key/value heads.
-func (m *Model) NHeadKV() int { return int(C.llama_model_n_head_kv(m.ptr)) }
+func (m *Model) NHeadKV() int {
+	if !m.live() {
+		return 0
+	}
+	return int(C.llama_model_n_head_kv(m.ptr))
+}
 
 // NParams is the total number of parameters.
-func (m *Model) NParams() uint64 { return uint64(C.llama_model_n_params(m.ptr)) }
+func (m *Model) NParams() uint64 {
+	if !m.live() {
+		return 0
+	}
+	return uint64(C.llama_model_n_params(m.ptr))
+}
 
 // Size is the total size of the model tensors in bytes.
-func (m *Model) Size() uint64 { return uint64(C.llama_model_size(m.ptr)) }
+func (m *Model) Size() uint64 {
+	if !m.live() {
+		return 0
+	}
+	return uint64(C.llama_model_size(m.ptr))
+}
 
 // HasEncoder reports whether the model has an encoder.
-func (m *Model) HasEncoder() bool { return bool(C.llama_model_has_encoder(m.ptr)) }
+func (m *Model) HasEncoder() bool {
+	if !m.live() {
+		return false
+	}
+	return bool(C.llama_model_has_encoder(m.ptr))
+}
 
 // HasDecoder reports whether the model has a decoder.
-func (m *Model) HasDecoder() bool { return bool(C.llama_model_has_decoder(m.ptr)) }
+func (m *Model) HasDecoder() bool {
+	if !m.live() {
+		return false
+	}
+	return bool(C.llama_model_has_decoder(m.ptr))
+}
 
 // IsRecurrent reports whether the model is recurrent (e.g. Mamba, RWKV).
-func (m *Model) IsRecurrent() bool { return bool(C.llama_model_is_recurrent(m.ptr)) }
+func (m *Model) IsRecurrent() bool {
+	if !m.live() {
+		return false
+	}
+	return bool(C.llama_model_is_recurrent(m.ptr))
+}
 
 // Desc returns a short description of the model, e.g. "llama 260K F32" (llama_model_desc).
 func (m *Model) Desc() string {
+	if !m.live() {
+		return ""
+	}
 	buf := make([]byte, 256)
 	n := int(C.llama_model_desc(m.ptr, (*C.char)(unsafe.Pointer(&buf[0])), C.size_t(len(buf))))
 	if n < 0 {

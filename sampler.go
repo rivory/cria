@@ -40,6 +40,9 @@ type Sampler struct {
 	closed  atomic.Bool
 }
 
+// live reports whether the sampler can be used: not closed and not moved into a chain.
+func (s *Sampler) live() bool { return s != nil && !s.closed.Load() }
+
 func newSampler(ptr *C.struct_llama_sampler, chain, selects bool) (*Sampler, error) {
 	if ptr == nil {
 		return nil, ErrSamplerInit
@@ -74,20 +77,45 @@ func (s *Sampler) Add(child *Sampler) error {
 }
 
 // N returns the number of samplers in a chain (llama_sampler_chain_n).
-func (s *Sampler) N() int { return int(C.llama_sampler_chain_n(s.ptr)) }
+func (s *Sampler) N() int {
+	if !s.live() {
+		return 0
+	}
+	return int(C.llama_sampler_chain_n(s.ptr))
+}
 
 // Name returns the sampler's name (llama_sampler_name).
-func (s *Sampler) Name() string { return C.GoString(C.llama_sampler_name(s.ptr)) }
+func (s *Sampler) Name() string {
+	if !s.live() {
+		return ""
+	}
+	return C.GoString(C.llama_sampler_name(s.ptr))
+}
 
 // Seed returns the seed of a sampler that uses one (llama_sampler_get_seed).
-func (s *Sampler) Seed() uint32 { return uint32(C.llama_sampler_get_seed(s.ptr)) }
+func (s *Sampler) Seed() uint32 {
+	if !s.live() {
+		return 0
+	}
+	return uint32(C.llama_sampler_get_seed(s.ptr))
+}
 
 // Accept informs stateful samplers (penalties, mirostat, grammar) that tok was chosen
 // (llama_sampler_accept). Sample already does this for the token it returns.
-func (s *Sampler) Accept(tok Token) { C.llama_sampler_accept(s.ptr, C.llama_token(tok)) }
+func (s *Sampler) Accept(tok Token) {
+	if !s.live() {
+		return
+	}
+	C.llama_sampler_accept(s.ptr, C.llama_token(tok))
+}
 
 // Reset clears the sampler's internal state (llama_sampler_reset).
-func (s *Sampler) Reset() { C.llama_sampler_reset(s.ptr) }
+func (s *Sampler) Reset() {
+	if !s.live() {
+		return
+	}
+	C.llama_sampler_reset(s.ptr)
+}
 
 // Clone returns an independent copy including its state (llama_sampler_clone).
 func (s *Sampler) Clone() (*Sampler, error) {
