@@ -18,4 +18,5 @@ import "C"
 
 import (
 	_ "github.com/rivory/cria/internal/llamacpp" // compiled llama.cpp
+	_ "github.com/rivory/cria/internal/shim"     // exception-safe wrappers
 )

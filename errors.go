@@ -29,8 +29,14 @@ var (
 
 // Errors from samplers.
 var (
-	ErrSamplerInit     = errors.New("cria: failed to create sampler")
-	ErrInvalidSampler  = errors.New("cria: invalid sampler for this operation")
+	ErrSamplerInit    = errors.New("cria: failed to create sampler")
+	ErrInvalidSampler = errors.New("cria: invalid sampler for this operation")
+	// ErrSamplerRejected is returned when llama.cpp threw inside a sampler, typically a grammar
+	// sampler that was given a token its grammar does not allow.
+	ErrSamplerRejected = errors.New("cria: the sampler rejected the token (it does not match the grammar?); reset the sampler")
+	// ErrGrammar is returned when a grammar does not parse, lacks its root rule or has an invalid
+	// trigger pattern.
+	ErrGrammar         = errors.New("cria: invalid grammar")
 	ErrNoSelectSampler = errors.New("cria: sampler cannot select a token; add greedy, dist or mirostat to the chain")
 )
 

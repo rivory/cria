@@ -209,12 +209,13 @@ func TestPreambleAndCFilesCountAsBound(t *testing.T) {
 	require.Empty(t, Preamble("package x\n\nfunc f() {}\n"))
 
 	used := UsedFromGo(map[string]string{
-		"a.go":    block,
-		"b.go":    lines + "func f() { C.llama_direct() }\n",
-		"tramp.c": "bool t(void *d) { return llama_from_c(d); }\n",
-		"doc.go":  "package x\n\n// llama_only_in_a_doc_comment(\nfunc g() {}\n",
+		"a.go":     block,
+		"b.go":     lines + "func f() { C.llama_direct() }\n",
+		"tramp.c":  "bool t(void *d) { return llama_from_c(d); }\n",
+		"shim.cpp": "int s(void *d) { try { return llama_from_cpp(d); } catch (...) { return 1; } }\n",
+		"doc.go":   "package x\n\n// llama_only_in_a_doc_comment(\nfunc g() {}\n",
 	})
-	for _, name := range []string{"llama_helper_only", "llama_line_helper", "llama_direct", "llama_from_c"} {
+	for _, name := range []string{"llama_helper_only", "llama_line_helper", "llama_direct", "llama_from_c", "llama_from_cpp"} {
 		require.True(t, used[name], name)
 	}
 	require.False(t, used["llama_prose_mention"], "a mention without a call is not a use")

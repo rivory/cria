@@ -1,6 +1,19 @@
 package cria
 
-// #include "llama.h"
+/*
+#include <stdlib.h>
+#include "llama.h"
+
+// Exception-safe wrappers from internal/shim: llama.cpp throws from these paths and an exception
+// reaching Go would kill the process.
+int cria_sampler_accept(struct llama_sampler * smpl, llama_token token);
+llama_token cria_sampler_sample(struct llama_sampler * smpl, struct llama_context * ctx, int32_t idx);
+int cria_sampler_apply(struct llama_sampler * smpl, llama_token_data_array * cur_p);
+struct llama_sampler * cria_sampler_init_grammar_lazy_patterns(
+        const struct llama_vocab * vocab, const char * grammar_str, const char * grammar_root,
+        const char ** trigger_patterns, size_t num_trigger_patterns,
+        const llama_token * trigger_tokens, size_t num_trigger_tokens);
+*/
 import "C"
 
 import (
@@ -38,10 +51,21 @@ type Sampler struct {
 	chain   bool
 	selects bool // can pick a token on its own (greedy, dist, mirostat) or contains one that can
 	closed  atomic.Bool
+
+	model  *Model     // set for samplers bound to a vocabulary (grammar, DRY, infill): they dangle when it closes
+	kids   []kid      // for a chain: what it contains, in order
+	views  []*Sampler // for a chain: borrowed views handed out by At, invalidated on Remove/Close
+	parent *Sampler   // set for a borrowed view returned by At
 }
 
+// kid is what a chain remembers about each sampler added to it.
+type kid struct{ chain, selects bool }
+
 // live reports whether the sampler can be used: not closed and not moved into a chain.
-func (s *Sampler) live() bool { return s != nil && !s.closed.Load() }
+func (s *Sampler) live() bool {
+	return s != nil && !s.closed.Load() &&
+		(s.model == nil || s.model.live()) && (s.parent == nil || s.parent.live())
+}
 
 func newSampler(ptr *C.struct_llama_sampler, chain, selects bool) (*Sampler, error) {
 	if ptr == nil {
@@ -60,7 +84,7 @@ func NewSamplerChain(params SamplerChainParams) (*Sampler, error) {
 
 // Add appends child to the chain (llama_sampler_chain_add) and takes ownership of it.
 func (s *Sampler) Add(child *Sampler) error {
-	if s == nil || s.closed.Load() || child == nil || child.closed.Load() {
+	if !s.live() || child == nil || child.closed.Load() {
 		return ErrClosed
 	}
 	if !s.chain || child == s {
@@ -73,6 +97,10 @@ func (s *Sampler) Add(child *Sampler) error {
 	child.ptr = nil // now owned and freed by the chain
 	liveSamplers.Add(-1)
 	s.selects = s.selects || child.selects
+	s.kids = append(s.kids, kid{chain: child.chain, selects: child.selects})
+	if s.model == nil {
+		s.model = child.model
+	}
 	return nil
 }
 
@@ -101,12 +129,18 @@ func (s *Sampler) Seed() uint32 {
 }
 
 // Accept informs stateful samplers (penalties, mirostat, grammar) that tok was chosen
-// (llama_sampler_accept). Sample already does this for the token it returns.
-func (s *Sampler) Accept(tok Token) {
+// (llama_sampler_accept). Sample already does this for the token it returns. A grammar sampler
+// rejects a token its grammar does not allow with ErrSamplerRejected (llama.cpp would throw a C++
+// exception, which kills the process; cria catches it); the sampler's state is then unreliable, so
+// call Reset.
+func (s *Sampler) Accept(tok Token) error {
 	if !s.live() {
-		return
+		return ErrClosed
 	}
-	C.llama_sampler_accept(s.ptr, C.llama_token(tok))
+	if C.cria_sampler_accept(s.ptr, C.llama_token(tok)) != 0 {
+		return ErrSamplerRejected
+	}
+	return nil
 }
 
 // Reset clears the sampler's internal state (llama_sampler_reset).
@@ -119,10 +153,16 @@ func (s *Sampler) Reset() {
 
 // Clone returns an independent copy including its state (llama_sampler_clone).
 func (s *Sampler) Clone() (*Sampler, error) {
-	if s == nil || s.closed.Load() {
+	if !s.live() {
 		return nil, ErrClosed
 	}
-	return newSampler(C.llama_sampler_clone(s.ptr), s.chain, s.selects)
+	clone, err := newSampler(C.llama_sampler_clone(s.ptr), s.chain, s.selects)
+	if err != nil {
+		return nil, err
+	}
+	clone.model = s.model
+	clone.kids = append([]kid(nil), s.kids...)
+	return clone, nil
 }
 
 // Close frees the sampler and, for a chain, everything in it (llama_sampler_free). Closing
@@ -131,6 +171,15 @@ func (s *Sampler) Close() error {
 	if s == nil || !s.closed.CompareAndSwap(false, true) {
 		return nil
 	}
+	if s.parent != nil { // a borrowed view owns nothing
+		s.ptr = nil
+		return nil
+	}
+	for _, v := range s.views {
+		v.closed.Store(true)
+		v.ptr = nil
+	}
+	s.views = nil
 	C.llama_sampler_free(s.ptr)
 	s.ptr = nil
 	liveSamplers.Add(-1)
@@ -142,7 +191,7 @@ func (s *Sampler) Close() error {
 // logits exist for idx, and ErrNoSelectSampler when s has nothing that can choose a token:
 // llama.cpp would abort the whole process in both cases.
 func (s *Sampler) Sample(ctx *Context, idx int) (Token, error) {
-	if s == nil || s.closed.Load() {
+	if !s.live() {
 		return TokenNull, ErrClosed
 	}
 	if err := ctx.check(); err != nil {
@@ -154,8 +203,11 @@ func (s *Sampler) Sample(ctx *Context, idx int) (Token, error) {
 	if C.llama_get_logits_ith(ctx.ptr, C.int32_t(idx)) == nil {
 		return TokenNull, ErrNoOutput
 	}
-	tok := Token(C.llama_sampler_sample(s.ptr, ctx.ptr, C.int32_t(idx)))
-	if tok == TokenNull {
+	tok := Token(C.cria_sampler_sample(s.ptr, ctx.ptr, C.int32_t(idx)))
+	switch tok {
+	case -2:
+		return TokenNull, ErrSamplerRejected
+	case TokenNull:
 		return TokenNull, ErrNoOutput
 	}
 	return tok, nil
