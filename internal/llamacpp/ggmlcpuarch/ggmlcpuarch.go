@@ -9,6 +9,7 @@ package ggmlcpuarch
 // #cgo CPPFLAGS: -DGGML_USE_CPU -DGGML_USE_LLAMAFILE -DGGML_SCHED_MAX_COPIES=4 -D_XOPEN_SOURCE=600 -DNDEBUG
 // #cgo darwin CPPFLAGS: -D_DARWIN_C_SOURCE -DGGML_USE_ACCELERATE -DACCELERATE_NEW_LAPACK -DACCELERATE_LAPACK_ILP64
 // #cgo darwin LDFLAGS: -framework Accelerate
+// #cgo darwin,metal CPPFLAGS: -DGGML_USE_METAL
 // #cgo linux CPPFLAGS: -D_GNU_SOURCE
 // #cgo linux LDFLAGS: -lpthread -lm -ldl
 // #cgo amd64 CFLAGS: -march=haswell
