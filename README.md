@@ -11,7 +11,7 @@
 [![CI](https://github.com/rivory/cria/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rivory/cria/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/go-1.24%2B-00ADD8?logo=go&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![llama.cpp](https://img.shields.io/badge/llama.cpp-b12826-8A2BE2)
+![llama.cpp](https://img.shields.io/badge/llama.cpp-b12855-8A2BE2)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
 ![Status](https://img.shields.io/badge/status-pre--alpha-orange)
 
