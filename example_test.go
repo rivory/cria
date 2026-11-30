@@ -191,3 +191,19 @@ func ExampleContext_SetAdapters() {
 	adapter.Close()           // only allowed once no context has it set
 	fmt.Println("adapter applied and removed")
 }
+
+// Load a model stored in several GGUF files, overriding a metadata value on the way. With the
+// standard <name>-00001-of-00003.gguf naming, LoadModel(firstFile) finds the other parts by itself;
+// LoadModelFromSplits takes any names, listed in order.
+func ExampleLoadModelFromSplits() {
+	params := cria.DefaultModelParams()
+	params.KVOverrides = []cria.KVOverride{
+		{Key: "llama.context_length", Value: 4096}, // an int, float, bool or string
+	}
+	model, err := cria.LoadModelFromSplits([]string{"weights-a.bin", "weights-b.bin", "weights-c.bin"}, params)
+	if err != nil { // cria.ErrModelLoad: a missing, misordered or incomplete part...
+		log.Fatal(err)
+	}
+	defer model.Close()
+	fmt.Println(model.NCtxTrain())
+}
