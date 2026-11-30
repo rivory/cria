@@ -10,6 +10,7 @@ import (
 const headerV1 = `
 #define LLAMA_API __attribute__((visibility("default")))
 typedef int32_t llama_token;
+typedef bool (*llama_progress_callback)(float progress, void * user_data);
 struct llama_model;
 
 enum llama_split_mode {
@@ -102,6 +103,7 @@ func TestTypeNames(t *testing.T) {
 	require.True(t, tn["llama_model"])
 	require.True(t, tn["llama_model_params"])
 	require.True(t, tn["llama_split_mode"])
+	require.True(t, tn["llama_progress_callback"], "function-pointer typedefs are types")
 }
 
 func TestCheckWithoutBaseline(t *testing.T) {

@@ -138,6 +138,7 @@ func TypeNames(src string) map[string]bool {
 	for _, re := range []*regexp.Regexp{
 		regexp.MustCompile(`(?:struct|enum)\s+(llama_[A-Za-z0-9_]+)`),
 		regexp.MustCompile(`typedef[^;]*?\b(llama_[A-Za-z0-9_]+)\s*;`),
+		regexp.MustCompile(`typedef[^;]*\(\s*\*\s*(llama_[A-Za-z0-9_]+)\s*\)`), // function pointers
 		regexp.MustCompile(`\}\s*(llama_[A-Za-z0-9_]+)\s*;`),
 	} {
 		for _, m := range re.FindAllStringSubmatch(src, -1) {

@@ -1,6 +1,8 @@
 package cria
 
 import (
+	"context"
+	"strconv"
 	"testing"
 )
 
@@ -108,4 +110,63 @@ func BenchmarkLogitsCopyVsAppend(b *testing.B) {
 			}
 		}
 	})
+}
+
+// What a Go abort callback costs: llama.cpp polls it after every compute-graph node.
+func BenchmarkDecodeAbortCallback(b *testing.B) {
+	quiet(b)
+	m, err := LoadModel(smolModel, DefaultModelParams())
+	if err != nil {
+		b.Skipf("%s not available: %v", smolModel, err)
+	}
+	defer m.Close()
+	p := DefaultContextParams()
+	p.NCtx = 256
+	p.NBatch = 64
+	p.NUbatch = 64
+	p.NThreads = 4
+	p.NThreadsBatch = 4
+	c, err := NewContext(m, p)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer c.Close()
+	batch, err := NewBatch(c)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer batch.Close()
+	mem, _ := c.Memory()
+	toks := make([]Token, 32)
+	for i := range toks {
+		toks[i] = Token(100 + i)
+	}
+
+	var polls int64
+	cancelled := context.Background()
+	for _, n := range []int{1, 32} { // 1 token is the generation loop, 32 a small prompt
+		run := func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				batch.Clear()
+				_ = mem.Clear(false)
+				if err := batch.AddTokens(0, toks[:n], 0, true); err != nil {
+					b.Fatal(err)
+				}
+				if err := c.Decode(batch); err != nil {
+					b.Fatal(err)
+				}
+			}
+		}
+		name := func(s string) string { return s + "/" + strconv.Itoa(n) + "tok" }
+		b.Run(name("none"), func(b *testing.B) { _ = c.SetAbortCallback(nil); run(b) })
+		b.Run(name("func-false"), func(b *testing.B) {
+			_ = c.SetAbortCallback(func() bool { polls++; return false })
+			run(b)
+		})
+		b.Run(name("ctx-Err"), func(b *testing.B) {
+			_ = c.SetAbortCallback(func() bool { return cancelled.Err() != nil })
+			run(b)
+		})
+	}
+	b.Logf("callback polls in total: %d", polls)
 }

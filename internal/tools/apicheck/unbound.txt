@@ -34,9 +34,6 @@ llama_sampler_init_grammar  # planned: M13
 llama_sampler_init_grammar_lazy_patterns  # planned: M13
 llama_sampler_init_infill  # planned: M13
 
-# planned: M14: abort/progress/eval callbacks (cancellation)
-llama_set_abort_callback  # planned: M14
-
 # planned: M15: LoRA adapters and control vectors
 llama_adapter_get_alora_invocation_tokens  # planned: M15
 llama_adapter_get_alora_n_invocation_tokens  # planned: M15
