@@ -122,7 +122,7 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 bi
 - [x] **M12** State save/load: whole-context and per-sequence, to memory or file (prompt cache, sessions). A restore brings back the KV cache but not the logits: decode the last token again
 - [x] **M13** More samplers: grammar (GBNF structured output, lazy patterns), DRY, adaptive-p, infill, running a sampler on your own candidates, and chain editing (`sampler_copy` is covered by `Clone`)
 - [x] **M14** Callbacks: model-load progress and abort (cancel generation or loading from a Go `context.Context`); the ggml eval callback is not bound because it needs ggml tensor types
-- [ ] **M15** LoRA adapters and control vectors
+- [x] **M15** LoRA adapters (including activated LoRA invocation tokens) and control vectors
 - [ ] **M16** Advanced loading: split GGUF files, NUMA, tensor overrides
 - [ ] **M17** Quantize and save models
 

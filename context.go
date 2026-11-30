@@ -145,6 +145,7 @@ type Context struct {
 	abort       *callback // see SetAbortCallback
 	abortHandle cgo.Handle
 	abortCell   *C.uintptr_t
+	adapters    []*Adapter // adapters set with SetAdapters
 }
 
 // live reports whether the context is open. Getters return a zero value on a closed Context.
@@ -191,6 +192,7 @@ func (c *Context) Close() error {
 	C.llama_free(c.ptr)
 	c.ptr = nil
 	c.releaseAbort()
+	c.releaseAdapters()
 	c.model.contexts.Add(-1)
 	liveContexts.Add(-1)
 	return nil
