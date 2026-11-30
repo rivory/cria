@@ -36,7 +36,10 @@ var (
 	ErrSamplerRejected = errors.New("cria: the sampler rejected the token (it does not match the grammar?); reset the sampler")
 	// ErrGrammar is returned when a grammar does not parse, lacks its root rule or has an invalid
 	// trigger pattern.
-	ErrGrammar         = errors.New("cria: invalid grammar")
+	ErrGrammar = errors.New("cria: invalid grammar")
+	// ErrState is returned when saving or restoring a context state fails: llama.cpp refused the
+	// data (another model, a different context size, truncated or corrupt bytes) or the file.
+	ErrState           = errors.New("cria: could not save or restore the state")
 	ErrNoSelectSampler = errors.New("cria: sampler cannot select a token; add greedy, dist or mirostat to the chain")
 )
 
