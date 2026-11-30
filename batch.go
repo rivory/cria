@@ -3,27 +3,34 @@ package cria
 /*
 #include "llama.h"
 
+// Sets a token's position without a Go pointer: passing &pos to llama_batch_ext_set_pos from Go
+// would heap-allocate the position on every call.
+static bool cria_batch_set_pos(struct llama_batch_ext * b, int32_t idx, llama_pos pos) {
+    return llama_batch_ext_set_pos(b, idx, &pos);
+}
+
 // Adds n tokens of one sequence at consecutive positions starting at pos0 in a single cgo
-// call; only the last one outputs logits when logits_last is set. Returns 0, or the first
-// llama_batch_ext_add_token error (negative); *n_added is how many tokens were added.
-static int32_t cria_batch_add_tokens(struct llama_batch_ext * b, llama_seq_id seq,
-        const llama_token * toks, int32_t n, llama_pos pos0, bool logits_last, int32_t * n_added) {
-    *n_added = 0;
-    for (int32_t i = 0; i < n; i++) {
+// call; only the last one outputs logits when logits_last is set. The result packs the number of
+// tokens added (high 32 bits) with 0 or the first llama_batch_ext_add_token error (low 32 bits),
+// so no Go pointer has to be passed to C (which would heap-allocate on every call).
+static int64_t cria_batch_add_tokens(struct llama_batch_ext * b, llama_seq_id seq,
+        const llama_token * toks, int32_t n, llama_pos pos0, bool logits_last) {
+    int32_t added = 0;
+    int32_t err = 0;
+    for (int32_t i = 0; i < n && err == 0; i++) {
         int32_t idx = llama_batch_ext_add_token(b, seq, toks[i]);
         if (idx < 0) {
-            return idx;
+            err = idx;
+            break;
         }
-        (*n_added)++;
-        llama_pos p = pos0 + i;
-        if (!llama_batch_ext_set_pos(b, idx, &p)) {
-            return -4;
-        }
-        if (logits_last && i == n - 1 && !llama_batch_ext_set_output_logits(b, idx, true)) {
-            return -4;
+        added++;
+        if (!llama_batch_ext_set_pos(b, idx, &(llama_pos){pos0 + i})) {
+            err = -4;
+        } else if (logits_last && i == n - 1 && !llama_batch_ext_set_output_logits(b, idx, true)) {
+            err = -4;
         }
     }
-    return 0;
+    return ((int64_t) added << 32) | (uint32_t) err;
 }
 */
 import "C"
@@ -187,11 +194,13 @@ func (b *Batch) AddTokens(seq SeqID, toks []Token, pos0 Pos, logitsLast bool) er
 			return ErrInvalidToken
 		}
 	}
-	var added C.int32_t
-	r := int(C.cria_batch_add_tokens(b.ptr, C.llama_seq_id(seq),
+	packed := int64(C.cria_batch_add_tokens(b.ptr, C.llama_seq_id(seq),
 		(*C.llama_token)(unsafe.Pointer(&toks[0])), C.int32_t(len(toks)),
-		C.llama_pos(pos0), C.bool(logitsLast), &added))
-	b.outs = append(b.outs, make([]bool, int(added))...)
+		C.llama_pos(pos0), C.bool(logitsLast)))
+	added, r := int(packed>>32), int(int32(uint32(packed)))
+	for i := 0; i < int(added); i++ { // appending one by one reuses the slice's capacity
+		b.outs = append(b.outs, false)
+	}
 	if r != 0 {
 		return addErr(r)
 	}
@@ -219,8 +228,7 @@ func (b *Batch) SetPos(idx int, pos Pos) error {
 	if !b.live() {
 		return ErrClosed
 	}
-	p := C.llama_pos(pos)
-	if !bool(C.llama_batch_ext_set_pos(b.ptr, C.int32_t(idx), &p)) {
+	if !bool(C.cria_batch_set_pos(b.ptr, C.int32_t(idx), C.llama_pos(pos))) {
 		return ErrInvalidIndex
 	}
 	return nil
