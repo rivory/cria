@@ -1,29 +1,31 @@
 package cria
 
-// #include "llama.h"
-//
-// // Adds n tokens of one sequence at consecutive positions starting at pos0 in a single cgo
-// // call; only the last one outputs logits when logits_last is set. Returns 0, or the first
-// // llama_batch_ext_add_token error (negative); *n_added is how many tokens were added.
-// static int32_t cria_batch_add_tokens(struct llama_batch_ext * b, llama_seq_id seq,
-//         const llama_token * toks, int32_t n, llama_pos pos0, bool logits_last, int32_t * n_added) {
-//     *n_added = 0;
-//     for (int32_t i = 0; i < n; i++) {
-//         int32_t idx = llama_batch_ext_add_token(b, seq, toks[i]);
-//         if (idx < 0) {
-//             return idx;
-//         }
-//         (*n_added)++;
-//         llama_pos p = pos0 + i;
-//         if (!llama_batch_ext_set_pos(b, idx, &p)) {
-//             return -4;
-//         }
-//         if (logits_last && i == n - 1 && !llama_batch_ext_set_output_logits(b, idx, true)) {
-//             return -4;
-//         }
-//     }
-//     return 0;
-// }
+/*
+#include "llama.h"
+
+// Adds n tokens of one sequence at consecutive positions starting at pos0 in a single cgo
+// call; only the last one outputs logits when logits_last is set. Returns 0, or the first
+// llama_batch_ext_add_token error (negative); *n_added is how many tokens were added.
+static int32_t cria_batch_add_tokens(struct llama_batch_ext * b, llama_seq_id seq,
+        const llama_token * toks, int32_t n, llama_pos pos0, bool logits_last, int32_t * n_added) {
+    *n_added = 0;
+    for (int32_t i = 0; i < n; i++) {
+        int32_t idx = llama_batch_ext_add_token(b, seq, toks[i]);
+        if (idx < 0) {
+            return idx;
+        }
+        (*n_added)++;
+        llama_pos p = pos0 + i;
+        if (!llama_batch_ext_set_pos(b, idx, &p)) {
+            return -4;
+        }
+        if (logits_last && i == n - 1 && !llama_batch_ext_set_output_logits(b, idx, true)) {
+            return -4;
+        }
+    }
+    return 0;
+}
+*/
 import "C"
 
 import (
