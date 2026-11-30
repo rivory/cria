@@ -1,9 +1,11 @@
 package cria
 
-// #include "llama.h"
-//
-// // Implemented in cria_log.c; forwards llama.cpp log lines to the Go callback.
-// void cria_log_trampoline(enum ggml_log_level level, const char *text, void *user_data);
+/*
+#include "llama.h"
+
+// Implemented in cria_log.c; forwards llama.cpp log lines to the Go callback.
+void cria_log_trampoline(enum ggml_log_level level, const char *text, void *user_data);
+*/
 import "C"
 
 import (

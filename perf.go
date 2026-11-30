@@ -121,10 +121,11 @@ func (c *Context) SetCausalAttn(on bool) error {
 }
 
 // LogitsAll returns a copy of the logits of the first n outputs of the last Decode, one row of
-// vocabulary-size floats per output, in the order the outputs were requested
-// (llama_get_logits). llama.cpp does not report how many outputs exist, so n must not exceed
-// the number of tokens that had logits requested; that is checked and ErrNoOutput is returned
-// otherwise.
+// NVocab floats per output, in the order the outputs were requested (llama_get_logits). n counts
+// outputs, not batch positions, and must not exceed the number of tokens that had logits
+// requested (Batch.Outputs); otherwise ErrNoOutput is returned instead of reading past the
+// buffer. A batch with no output flagged reports none, even though llama.cpp may still compute
+// the last token's logits: use Logits(-1) for that.
 func (c *Context) LogitsAll(n int) ([]float32, error) {
 	if err := c.check(); err != nil {
 		return nil, err
@@ -132,26 +133,22 @@ func (c *Context) LogitsAll(n int) ([]float32, error) {
 	if n < 0 {
 		return nil, ErrInvalidArgument
 	}
-	v, err := c.model.Vocab()
-	if err != nil {
-		return nil, err
+	if n > c.nOutputs {
+		return nil, ErrNoOutput
 	}
 	if n == 0 {
 		return []float32{}, nil
-	}
-	if C.llama_get_logits_ith(c.ptr, C.int32_t(n-1)) == nil {
-		return nil, ErrNoOutput
 	}
 	p := C.llama_get_logits(c.ptr)
 	if p == nil {
 		return nil, ErrNoOutput
 	}
-	return copyFloats(p, n*v.NTokens()), nil
+	return appendFloats(nil, p, n*c.nVocab), nil
 }
 
 // EmbeddingsAll returns a copy of the embeddings of the first n outputs of the last Decode, one
-// row of NEmbd floats per output (llama_get_embeddings). Like LogitsAll, n must not exceed the
-// number of outputs; ErrNoOutput is returned otherwise, or when the context outputs no
+// row of NEmbd floats per output (llama_get_embeddings). Like LogitsAll, n counts outputs and
+// is bounded by Batch.Outputs; ErrNoOutput is also returned when the context outputs no
 // embeddings.
 func (c *Context) EmbeddingsAll(n int) ([]float32, error) {
 	if err := c.check(); err != nil {
@@ -160,15 +157,15 @@ func (c *Context) EmbeddingsAll(n int) ([]float32, error) {
 	if n < 0 {
 		return nil, ErrInvalidArgument
 	}
+	if n > c.nOutputs {
+		return nil, ErrNoOutput
+	}
 	if n == 0 {
 		return []float32{}, nil
-	}
-	if C.llama_get_embeddings_ith(c.ptr, C.int32_t(n-1)) == nil {
-		return nil, ErrNoOutput
 	}
 	p := C.llama_get_embeddings(c.ptr)
 	if p == nil {
 		return nil, ErrNoOutput
 	}
-	return copyFloats(p, n*c.model.NEmbd()), nil
+	return appendFloats(nil, p, n*c.model.NEmbd()), nil
 }

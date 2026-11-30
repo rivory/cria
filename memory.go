@@ -139,3 +139,13 @@ func (m *Memory) SeqPosMax(seq SeqID) (Pos, error) {
 	}
 	return Pos(C.llama_memory_seq_pos_max(m.ptr, C.llama_seq_id(seq))), nil
 }
+
+// NextPos returns the position the next token of seq should get: SeqPosMax+1, or 0 for an empty
+// sequence.
+func (m *Memory) NextPos(seq SeqID) (Pos, error) {
+	hi, err := m.SeqPosMax(seq)
+	if err != nil {
+		return 0, err
+	}
+	return hi + 1, nil
+}

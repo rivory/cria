@@ -264,20 +264,33 @@ func (v *Vocab) Tokenize(text string, addSpecial, parseSpecial bool) ([]Token, e
 
 // TokenToPiece renders one token as text (llama_token_to_piece). lstrip skips up to that many
 // leading spaces; special renders special tokens. A piece can be a partial UTF-8 sequence, so
-// concatenate pieces before decoding them as text.
+// concatenate pieces before decoding them as text; AppendPiece works on bytes without allocating.
 func (v *Vocab) TokenToPiece(t Token, lstrip int, special bool) string {
+	return string(v.AppendPiece(nil, t, lstrip, special))
+}
+
+// AppendPiece appends the text of one token to dst and returns the extended slice, like
+// strconv.AppendInt. With a reused buffer (dst[:0] with enough capacity) it does not allocate.
+func (v *Vocab) AppendPiece(dst []byte, t Token, lstrip int, special bool) []byte {
 	if !v.live() {
-		return ""
+		return dst
 	}
-	n := 32
 	for {
-		buf := make([]byte, n)
-		r := int(C.llama_token_to_piece(v.ptr, C.llama_token(t),
-			(*C.char)(unsafe.Pointer(&buf[0])), C.int32_t(n), C.int32_t(lstrip), C.bool(special)))
-		if r >= 0 {
-			return string(buf[:r])
+		if cap(dst)-len(dst) < 32 {
+			grown := make([]byte, len(dst), len(dst)+64)
+			copy(grown, dst)
+			dst = grown
 		}
-		n = -r
+		room := dst[len(dst):cap(dst)]
+		r := int(C.llama_token_to_piece(v.ptr, C.llama_token(t),
+			(*C.char)(unsafe.Pointer(&room[0])), C.int32_t(len(room)), C.int32_t(lstrip), C.bool(special)))
+		if r >= 0 {
+			return dst[:len(dst)+r]
+		}
+		need := -r
+		grown := make([]byte, len(dst), len(dst)+need)
+		copy(grown, dst)
+		dst = grown
 	}
 }
 
