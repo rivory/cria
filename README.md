@@ -139,7 +139,15 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) and Stage 2 (the re
 
 ### Later
 
-Windows, embedding (multimodal) input, and a separate higher-level library on top of cria (prompts, chat, context management, agents).
+Windows, and a separate higher-level library on top of cria (prompts, chat, context management, agents).
+
+### Stage 4: image input (planned)
+
+- [ ] Scoping spike: bind llama.cpp's `mtmd` library (`tools/mtmd`: image loading, vision encoder, embeddings fed to the model), which is separate from `llama.h`; check the size of the extra sources and dependencies, and the stability of its API
+- [ ] Vendor `mtmd` (CPU first, GPU once Stage 3 is validated) and bind image input: load a projector (`mmproj`) file, encode an image, decode it with the text
+- [ ] Tests with a small vision model
+
+PDFs and other documents are out of scope for cria: llama.cpp has no document support, and parsing one (text extraction, page rendering, OCR) needs choices that belong in the higher-level library, which can pass cria text or images.
 
 ### Not planned
 
