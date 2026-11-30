@@ -1,6 +1,29 @@
 package cria
 
 // #include "llama.h"
+//
+// // Adds n tokens of one sequence at consecutive positions starting at pos0 in a single cgo
+// // call; only the last one outputs logits when logits_last is set. Returns 0, or the first
+// // llama_batch_ext_add_token error (negative); *n_added is how many tokens were added.
+// static int32_t cria_batch_add_tokens(struct llama_batch_ext * b, llama_seq_id seq,
+//         const llama_token * toks, int32_t n, llama_pos pos0, bool logits_last, int32_t * n_added) {
+//     *n_added = 0;
+//     for (int32_t i = 0; i < n; i++) {
+//         int32_t idx = llama_batch_ext_add_token(b, seq, toks[i]);
+//         if (idx < 0) {
+//             return idx;
+//         }
+//         (*n_added)++;
+//         llama_pos p = pos0 + i;
+//         if (!llama_batch_ext_set_pos(b, idx, &p)) {
+//             return -4;
+//         }
+//         if (logits_last && i == n - 1 && !llama_batch_ext_set_output_logits(b, idx, true)) {
+//             return -4;
+//         }
+//     }
+//     return 0;
+// }
 import "C"
 
 import (
@@ -21,7 +44,9 @@ type SeqID int32
 type Batch struct {
 	ptr    *C.struct_llama_batch_ext
 	ctx    *Context
-	nVocab int // for validating token ids before they reach C
+	nVocab int    // for validating token ids before they reach C
+	cap    int    // maximum number of tokens (the context's NBatch)
+	outs   []bool // per token: whether it outputs logits/embeddings (llama.cpp cannot report this)
 	closed atomic.Bool
 }
 
@@ -40,7 +65,7 @@ func NewBatch(ctx *Context) (*Batch, error) {
 	}
 	ctx.batches.Add(1)
 	liveBatches.Add(1)
-	return &Batch{ptr: ptr, ctx: ctx, nVocab: vocab.NTokens()}, nil
+	return &Batch{ptr: ptr, ctx: ctx, nVocab: vocab.NTokens(), cap: int(ctx.NBatch())}, nil
 }
 
 // Close frees the batch (llama_batch_ext_free). Closing twice is a no-op.
@@ -64,6 +89,37 @@ func (b *Batch) Clear() {
 		return
 	}
 	C.llama_batch_ext_clear(b.ptr)
+	b.outs = b.outs[:0]
+}
+
+// Len is the number of tokens currently in the batch.
+func (b *Batch) Len() int {
+	if !b.live() {
+		return 0
+	}
+	return len(b.outs)
+}
+
+// Cap is the maximum number of tokens the batch can hold (the context's NBatch).
+func (b *Batch) Cap() int {
+	if !b.live() {
+		return 0
+	}
+	return b.cap
+}
+
+// Outputs is the number of tokens that will output logits (or embeddings) when decoded.
+func (b *Batch) Outputs() int {
+	if !b.live() {
+		return 0
+	}
+	n := 0
+	for _, o := range b.outs {
+		if o {
+			n++
+		}
+	}
+	return n
 }
 
 func addErr(idx int) error {
@@ -95,6 +151,7 @@ func (b *Batch) Add(seq SeqID, tok Token, pos Pos, logits bool) (int, error) {
 	if idx < 0 {
 		return 0, addErr(idx)
 	}
+	b.outs = append(b.outs, false)
 	if err := b.SetPos(idx, pos); err != nil {
 		return 0, err
 	}
@@ -104,6 +161,42 @@ func (b *Batch) Add(seq SeqID, tok Token, pos Pos, logits bool) (int, error) {
 		}
 	}
 	return idx, nil
+}
+
+// AddTokens appends toks to sequence seq at consecutive positions pos0, pos0+1, ... in one cgo
+// call, which is much cheaper than calling Add per token. With logitsLast only the last token
+// outputs logits. The whole slice is validated first, so on error (ErrBatchFull,
+// ErrInvalidToken, ErrInvalidSeq) the batch is left unchanged.
+func (b *Batch) AddTokens(seq SeqID, toks []Token, pos0 Pos, logitsLast bool) error {
+	if !b.live() {
+		return ErrClosed
+	}
+	if len(toks) == 0 {
+		return nil
+	}
+	if seq < 0 || uint32(seq) >= b.ctx.NSeqMax() {
+		return ErrInvalidSeq
+	}
+	if len(b.outs)+len(toks) > b.cap {
+		return ErrBatchFull
+	}
+	for _, t := range toks {
+		if t < 0 || int(t) >= b.nVocab {
+			return ErrInvalidToken
+		}
+	}
+	var added C.int32_t
+	r := int(C.cria_batch_add_tokens(b.ptr, C.llama_seq_id(seq),
+		(*C.llama_token)(unsafe.Pointer(&toks[0])), C.int32_t(len(toks)),
+		C.llama_pos(pos0), C.bool(logitsLast), &added))
+	b.outs = append(b.outs, make([]bool, int(added))...)
+	if r != 0 {
+		return addErr(r)
+	}
+	if logitsLast {
+		b.outs[len(b.outs)-1] = true
+	}
+	return nil
 }
 
 // AddSeq also assigns the token at idx to another sequence at the same position
@@ -140,6 +233,7 @@ func (b *Batch) SetOutputLogits(idx int, value bool) error {
 	if !bool(C.llama_batch_ext_set_output_logits(b.ptr, C.int32_t(idx), C.bool(value))) {
 		return ErrInvalidIndex
 	}
+	b.outs[idx] = value
 	return nil
 }
 
@@ -152,6 +246,7 @@ func (b *Batch) SetOutputEmbd(idx int, value bool) error {
 	if !bool(C.llama_batch_ext_set_output_embd(b.ptr, C.int32_t(idx), C.bool(value))) {
 		return ErrInvalidIndex
 	}
+	b.outs[idx] = value
 	return nil
 }
 
@@ -191,6 +286,18 @@ func (c *Context) checkBatch(b *Batch) error {
 	return nil
 }
 
+// process runs llama_process and remembers how many outputs the batch produced, which bounds
+// LogitsAll and EmbeddingsAll (llama.cpp does not report the number of outputs).
+func (c *Context) process(kind C.enum_llama_process_type, b *Batch) error {
+	err := processErr(int(C.llama_process(c.ptr, kind, b.ptr)))
+	if err != nil {
+		c.nOutputs = 0
+		return err
+	}
+	c.nOutputs = b.Outputs()
+	return nil
+}
+
 // Decode runs the model on the batch (llama_process with LLAMA_PROCESS_TYPE_DECODE). On
 // ErrNoKVSlot, reduce the batch or increase the context size. After ErrAborted or a fatal error,
 // already processed ubatches stay in the KV cache.
@@ -198,7 +305,7 @@ func (c *Context) Decode(b *Batch) error {
 	if err := c.checkBatch(b); err != nil {
 		return err
 	}
-	return processErr(int(C.llama_process(c.ptr, C.LLAMA_PROCESS_TYPE_DECODE, b.ptr)))
+	return c.process(C.LLAMA_PROCESS_TYPE_DECODE, b)
 }
 
 // Encode runs the encoder of an encoder-decoder model on the batch (llama_process with
@@ -207,7 +314,7 @@ func (c *Context) Encode(b *Batch) error {
 	if err := c.checkBatch(b); err != nil {
 		return err
 	}
-	return processErr(int(C.llama_process(c.ptr, C.LLAMA_PROCESS_TYPE_ENCODE, b.ptr)))
+	return c.process(C.LLAMA_PROCESS_TYPE_ENCODE, b)
 }
 
 // Synchronize waits for pending computation to finish (llama_synchronize).
@@ -220,33 +327,36 @@ func (c *Context) Synchronize() {
 
 // Logits returns a copy of the logits (one float per vocabulary token) of the i-th output of
 // the last Decode (llama_get_logits_ith). Negative i counts from the end: -1 is the last output.
-func (c *Context) Logits(i int) ([]float32, error) {
+func (c *Context) Logits(i int) ([]float32, error) { return c.AppendLogits(nil, i) }
+
+// AppendLogits appends the logits of the i-th output to dst and returns the extended slice, like
+// strconv.AppendInt: pass dst[:0] of a reused buffer to avoid allocating per token.
+func (c *Context) AppendLogits(dst []float32, i int) ([]float32, error) {
 	if err := c.check(); err != nil {
-		return nil, err
+		return dst, err
 	}
 	p := C.llama_get_logits_ith(c.ptr, C.int32_t(i))
 	if p == nil {
-		return nil, ErrNoOutput
+		return dst, ErrNoOutput
 	}
-	v, err := c.model.Vocab()
-	if err != nil {
-		return nil, err
-	}
-	return copyFloats(p, v.NTokens()), nil
+	return appendFloats(dst, p, c.nVocab), nil
 }
 
 // Embeddings returns a copy of the embedding of the i-th output of the last Decode
 // (llama_get_embeddings_ith). The context must be created with Embeddings set (or be a
 // generative model with pooling none).
-func (c *Context) Embeddings(i int) ([]float32, error) {
+func (c *Context) Embeddings(i int) ([]float32, error) { return c.AppendEmbeddings(nil, i) }
+
+// AppendEmbeddings appends the embedding of the i-th output to dst; see AppendLogits.
+func (c *Context) AppendEmbeddings(dst []float32, i int) ([]float32, error) {
 	if err := c.check(); err != nil {
-		return nil, err
+		return dst, err
 	}
 	p := C.llama_get_embeddings_ith(c.ptr, C.int32_t(i))
 	if p == nil {
-		return nil, ErrNoOutput
+		return dst, ErrNoOutput
 	}
-	return copyFloats(p, c.model.NEmbd()), nil
+	return appendFloats(dst, p, c.model.NEmbd()), nil
 }
 
 // EmbeddingsSeq returns a copy of the pooled embedding of a sequence (llama_get_embeddings_seq).
@@ -260,7 +370,11 @@ func (c *Context) EmbeddingsSeq(seq SeqID) ([]float32, error) {
 	if p == nil {
 		return nil, ErrNoOutput
 	}
-	return copyFloats(p, c.model.NEmbd()), nil
+	return appendFloats(nil, p, c.model.NEmbd()), nil
+}
+
+func appendFloats(dst []float32, p *C.float, n int) []float32 {
+	return append(dst, unsafe.Slice((*float32)(unsafe.Pointer(p)), n)...)
 }
 
 func copyFloats(p *C.float, n int) []float32 {

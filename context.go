@@ -134,10 +134,12 @@ func (p ContextParams) toC() C.struct_llama_context_params {
 // Context holds the inference state (KV cache, compute buffers) for a Model (llama_context).
 // A Context is not safe for concurrent use. Close it before closing its Model.
 type Context struct {
-	ptr     *C.struct_llama_context
-	model   *Model
-	closed  atomic.Bool
-	batches atomic.Int32 // open batches created from this context
+	ptr      *C.struct_llama_context
+	model    *Model
+	closed   atomic.Bool
+	batches  atomic.Int32 // open batches created from this context
+	nVocab   int          // cached vocabulary size (logits row length)
+	nOutputs int          // outputs produced by the last Decode/Encode, bounds LogitsAll/EmbeddingsAll
 }
 
 // live reports whether the context is open. Getters return a zero value on a closed Context.
@@ -159,9 +161,14 @@ func NewContext(model *Model, params ContextParams) (*Context, error) {
 	if ptr == nil {
 		return nil, ErrContextInit
 	}
+	vocab, err := model.Vocab()
+	if err != nil {
+		C.llama_free(ptr)
+		return nil, err
+	}
 	model.contexts.Add(1)
 	liveContexts.Add(1)
-	return &Context{ptr: ptr, model: model}, nil
+	return &Context{ptr: ptr, model: model, nVocab: vocab.NTokens()}, nil
 }
 
 // Close frees the context (llama_free). It returns ErrInUse, and frees nothing, while batches
@@ -185,6 +192,14 @@ func (c *Context) Close() error {
 
 // Model returns the model this context was created from.
 func (c *Context) Model() *Model { return c.model }
+
+// NVocab is the vocabulary size, i.e. the length of one row of logits.
+func (c *Context) NVocab() int {
+	if !c.live() {
+		return 0
+	}
+	return c.nVocab
+}
 
 // NCtx is the context size in tokens.
 func (c *Context) NCtx() uint32 {

@@ -9,8 +9,9 @@ var (
 	ErrModelLoad = errors.New("cria: failed to load model")
 	// ErrContextInit is returned when llama.cpp fails to create a context.
 	ErrContextInit = errors.New("cria: failed to create context")
-	// ErrInUse is returned by Model.Close while contexts created from it are still open.
-	ErrInUse = errors.New("cria: model still has open contexts")
+	// ErrInUse is returned by Close while objects created from it are still open: contexts for a
+	// Model, batches for a Context.
+	ErrInUse = errors.New("cria: object still in use: close the contexts or batches created from it first")
 )
 
 // Errors from batches and llama_process (decode/encode).
