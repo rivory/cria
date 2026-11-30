@@ -8,11 +8,6 @@
 #   not planned: <why>      out of scope for cria (including redundant: Go already keeps this state)
 #   deferred: <what>        wanted later, needs a design first
 
-# planned: M17: quantize and save models
-llama_model_quantize  # planned: M17
-llama_model_quantize_default_params  # planned: M17
-llama_model_save_to_file  # planned: M17
-
 # not planned: redundant: the Go objects keep a model reference and the logger state themselves; Sampler.Clone covers sampler_copy (which also asserts both samplers are the same type)
 llama_get_model  # not planned: redundant
 llama_log_get  # not planned: redundant

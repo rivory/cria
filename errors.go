@@ -44,7 +44,12 @@ var (
 	// or an adapter made for another architecture or base model.
 	ErrAdapterLoad = errors.New("cria: could not load the adapter")
 	// ErrAdapterSet is returned when llama.cpp refuses to apply a set of adapters.
-	ErrAdapterSet      = errors.New("cria: could not set the adapters")
+	ErrAdapterSet = errors.New("cria: could not set the adapters")
+	// ErrQuantize is returned when quantizing a model file fails: a missing or unsupported input,
+	// an output that cannot be written, or parameters llama.cpp refuses.
+	ErrQuantize = errors.New("cria: could not quantize the model")
+	// ErrSave is returned when saving a model to a file fails.
+	ErrSave            = errors.New("cria: could not save the model")
 	ErrNoSelectSampler = errors.New("cria: sampler cannot select a token; add greedy, dist or mirostat to the chain")
 )
 

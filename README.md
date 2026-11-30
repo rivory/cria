@@ -99,7 +99,7 @@ Every native object (`Model`, `Context`, `Batch`, `Sampler`) is freed with `Clos
 
 ## Roadmap
 
-cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 binds the rest of the useful surface. Every public llama.h function is either bound or listed, with a reason, in [`internal/tools/apicheck/unbound.txt`](internal/tools/apicheck/unbound.txt), and CI fails when one is forgotten.
+cria mirrors `llama.h`. Stage 1 (the minimal inference loop) and Stage 2 (the rest of the useful surface) are done; what remains unbound is deliberate. Every public llama.h function is either bound or listed, with a reason, in [`internal/tools/apicheck/unbound.txt`](internal/tools/apicheck/unbound.txt), and CI fails when one is forgotten.
 
 ### Stage 1: inference loop (done)
 
@@ -124,7 +124,7 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 bi
 - [x] **M14** Callbacks: model-load progress and abort (cancel generation or loading from a Go `context.Context`); the ggml eval callback is not bound because it needs ggml tensor types
 - [x] **M15** LoRA adapters (including activated LoRA invocation tokens) and control vectors
 - [x] **M16** Advanced loading: split GGUF files (any naming), NUMA, metadata overrides and tensor split. The per-tensor buffer-type overrides are not bound because they need ggml buffer types
-- [ ] **M17** Quantize and save models
+- [x] **M17** Quantize and save models (`Quantize`, `Model.SaveToFile`); the importance matrix, per-tensor overrides and target-size options are not bound
 
 ### Later
 
