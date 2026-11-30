@@ -123,7 +123,7 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 bi
 - [x] **M13** More samplers: grammar (GBNF structured output, lazy patterns), DRY, adaptive-p, infill, running a sampler on your own candidates, and chain editing (`sampler_copy` is covered by `Clone`)
 - [x] **M14** Callbacks: model-load progress and abort (cancel generation or loading from a Go `context.Context`); the ggml eval callback is not bound because it needs ggml tensor types
 - [x] **M15** LoRA adapters (including activated LoRA invocation tokens) and control vectors
-- [ ] **M16** Advanced loading: split GGUF files, NUMA, tensor overrides
+- [x] **M16** Advanced loading: split GGUF files (any naming), NUMA, metadata overrides and tensor split. The per-tensor buffer-type overrides are not bound because they need ggml buffer types
 - [ ] **M17** Quantize and save models
 
 ### Later

@@ -3,9 +3,33 @@ package cria
 /*
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 #include "llama.h"
 
 bool cria_progress_trampoline(float progress, void *data); // cria_callbacks.c
+
+// Fills one metadata override. The value is a union, which Go cannot write directly. Returns false
+// when the key or a string value does not fit the fixed-size buffers.
+static bool cria_kv_override(struct llama_model_kv_override * o, int tag, const char * key,
+        int64_t i, double f, bool b, const char * str) {
+    if (strlen(key) >= sizeof(o->key)) {
+        return false;
+    }
+    strcpy(o->key, key);
+    o->tag = (enum llama_model_kv_override_type) tag;
+    switch (o->tag) {
+        case LLAMA_KV_OVERRIDE_TYPE_INT:   o->val_i64  = i; break;
+        case LLAMA_KV_OVERRIDE_TYPE_FLOAT: o->val_f64  = f; break;
+        case LLAMA_KV_OVERRIDE_TYPE_BOOL:  o->val_bool = b; break;
+        case LLAMA_KV_OVERRIDE_TYPE_STR:
+            if (strlen(str) >= sizeof(o->val_str)) {
+                return false;
+            }
+            strcpy(o->val_str, str);
+            break;
+    }
+    return true;
+}
 */
 import "C"
 
@@ -86,6 +110,23 @@ type ModelParams struct {
 	// ErrAborted. It runs on the goroutine that called LoadModel; a panic in it cancels the load
 	// and is re-raised from LoadModel.
 	Progress func(progress float32) bool
+
+	// KVOverrides replace values of the model's GGUF metadata while it loads (kv_overrides), for
+	// example to change the context length or turn the BOS token off. Value must be an int, int64,
+	// float32, float64, bool or string; a key or string longer than 127 bytes, or another type, makes
+	// the load fail with ErrInvalidArgument. llama.cpp only applies an override to a key it reads, and
+	// with the type it expects: a mismatch is ignored with a warning.
+	KVOverrides []KVOverride
+
+	// TensorSplit is the proportion of the model to put on each GPU (tensor_split), at most
+	// MaxDevices values. It has no effect on a CPU-only build.
+	TensorSplit []float32
+}
+
+// KVOverride overrides one GGUF metadata value when loading a model.
+type KVOverride struct {
+	Key   string
+	Value any // int, int64, float32, float64, bool or string
 }
 
 // DefaultModelParams returns llama_model_default_params.
@@ -144,11 +185,69 @@ type Model struct {
 // LoadModel loads a GGUF model from path (llama_model_load_from_file). It initializes the
 // backend if BackendInit was not called.
 func LoadModel(path string, params ModelParams) (*Model, error) {
-	ensureBackend()
 	cpath := C.CString(path)
 	defer C.free(unsafe.Pointer(cpath))
+	return loadModel(path, params, func(cp C.struct_llama_model_params) *C.struct_llama_model {
+		return C.llama_model_load_from_file(cpath, cp)
+	})
+}
 
+// LoadModelFromSplits loads a model stored in several GGUF files (llama_model_load_from_splits),
+// whatever their names. paths must list every split, in order. A model whose files are named
+// <name>-00001-of-00003.gguf can also be loaded by giving LoadModel the first one: llama.cpp finds
+// the others itself.
+func LoadModelFromSplits(paths []string, params ModelParams) (*Model, error) {
+	if len(paths) == 0 {
+		return nil, ErrInvalidArgument
+	}
+	for _, p := range paths {
+		if p == "" {
+			return nil, ErrInvalidArgument
+		}
+	}
+	cpaths, free := cStringArray(paths)
+	defer free()
+	return loadModel(paths[0], params, func(cp C.struct_llama_model_params) *C.struct_llama_model {
+		return C.llama_model_load_from_splits(cpaths, C.size_t(len(paths)), cp)
+	})
+}
+
+// loadModel applies params (progress callback, KV overrides, tensor split) around one of the
+// llama_model_load_* calls. The C memory those need only has to live until the call returns.
+func loadModel(name string, params ModelParams, load func(C.struct_llama_model_params) *C.struct_llama_model) (*Model, error) {
+	ensureBackend()
 	cparams := params.toC()
+
+	if n := len(params.KVOverrides); n > 0 {
+		// a zeroed array one entry longer than needed: the empty key of the last entry ends the list
+		size := C.size_t(n+1) * C.size_t(unsafe.Sizeof(C.struct_llama_model_kv_override{}))
+		arr := C.calloc(1, size)
+		defer C.free(arr)
+		entries := unsafe.Slice((*C.struct_llama_model_kv_override)(arr), n+1)
+		for i, o := range params.KVOverrides {
+			if err := fillKVOverride(&entries[i], o); err != nil {
+				return nil, err
+			}
+		}
+		cparams.kv_overrides = (*C.struct_llama_model_kv_override)(arr)
+	}
+
+	if n := len(params.TensorSplit); n > 0 {
+		if n > MaxDevices() {
+			return nil, ErrInvalidArgument
+		}
+		// llama.cpp reads one value per device: pad to its maximum
+		split := C.calloc(C.size_t(MaxDevices()), C.size_t(unsafe.Sizeof(C.float(0))))
+		defer C.free(split)
+		for i, v := range params.TensorSplit {
+			if v < 0 || v != v { // negative or NaN
+				return nil, ErrInvalidArgument
+			}
+			unsafe.Slice((*C.float)(split), MaxDevices())[i] = C.float(v)
+		}
+		cparams.tensor_split = (*C.float)(split)
+	}
+
 	var cb *callback
 	if params.Progress != nil {
 		cb = &callback{progress: params.Progress}
@@ -162,16 +261,117 @@ func LoadModel(path string, params ModelParams) (*Model, error) {
 		cparams.progress_callback_user_data = unsafe.Pointer(cell)
 	}
 
-	ptr := C.llama_model_load_from_file(cpath, cparams)
+	ptr := load(cparams)
 	cb.rethrow()
 	if ptr == nil {
 		if cb != nil && cb.stopped {
-			return nil, fmt.Errorf("%w: %s", ErrAborted, path)
+			return nil, fmt.Errorf("%w: %s", ErrAborted, name)
 		}
-		return nil, fmt.Errorf("%w: %s", ErrModelLoad, path)
+		return nil, fmt.Errorf("%w: %s", ErrModelLoad, name)
 	}
 	liveModels.Add(1)
 	return &Model{ptr: ptr}, nil
+}
+
+// fillKVOverride converts one override into its C form, rejecting what the fixed-size C buffers
+// cannot hold.
+func fillKVOverride(dst *C.struct_llama_model_kv_override, o KVOverride) error {
+	if o.Key == "" {
+		return ErrInvalidArgument
+	}
+	ckey := C.CString(o.Key)
+	defer C.free(unsafe.Pointer(ckey))
+	var cstr *C.char
+	tag := C.int(0)
+	var i C.int64_t
+	var f C.double
+	var b C.bool
+	switch v := o.Value.(type) {
+	case int:
+		i = C.int64_t(v)
+	case int64:
+		i = C.int64_t(v)
+	case float32:
+		tag, f = C.int(C.LLAMA_KV_OVERRIDE_TYPE_FLOAT), C.double(v)
+	case float64:
+		tag, f = C.int(C.LLAMA_KV_OVERRIDE_TYPE_FLOAT), C.double(v)
+	case bool:
+		tag, b = C.int(C.LLAMA_KV_OVERRIDE_TYPE_BOOL), C.bool(v)
+	case string:
+		tag = C.int(C.LLAMA_KV_OVERRIDE_TYPE_STR)
+		cstr = C.CString(v)
+		defer C.free(unsafe.Pointer(cstr))
+	default:
+		return ErrInvalidArgument
+	}
+	if cstr == nil {
+		cstr = ckey // unused unless the tag is STR
+	}
+	if !bool(C.cria_kv_override(dst, tag, ckey, i, f, b, cstr)) {
+		return ErrInvalidArgument
+	}
+	return nil
+}
+
+// SplitPath returns the file name of one part of a split model, <prefix>-00001-of-00004.gguf
+// (llama_split_path). splitNo counts from 0, although the file name counts from 1: SplitPath(p, 0, 4)
+// is "p-00001-of-00004.gguf". (llama.h's own example says otherwise; llama.cpp's code is what
+// this follows.)
+func SplitPath(prefix string, splitNo, splitCount int) (string, error) {
+	if splitCount < 1 || splitNo < 0 || splitNo >= splitCount {
+		return "", ErrInvalidArgument
+	}
+	cprefix := C.CString(prefix)
+	defer C.free(unsafe.Pointer(cprefix))
+	buf := make([]byte, len(prefix)+32)
+	n := int(C.llama_split_path((*C.char)(unsafe.Pointer(&buf[0])), C.size_t(len(buf)), cprefix,
+		C.int32_t(splitNo), C.int32_t(splitCount)))
+	if n <= 0 {
+		return "", ErrInvalidArgument
+	}
+	return string(buf[:n]), nil
+}
+
+// SplitPrefix extracts the prefix of a split file name if, and only if, the name is part
+// splitNo (from 0) of splitCount (llama_split_prefix): SplitPrefix("p-00001-of-00004.gguf", 0, 4) is
+// "p". The second result is false when the name does not match.
+func SplitPrefix(path string, splitNo, splitCount int) (string, bool) {
+	if splitCount < 1 || splitNo < 0 || splitNo >= splitCount {
+		return "", false
+	}
+	cpath := C.CString(path)
+	defer C.free(unsafe.Pointer(cpath))
+	buf := make([]byte, len(path)+1)
+	n := int(C.llama_split_prefix((*C.char)(unsafe.Pointer(&buf[0])), C.size_t(len(buf)), cpath,
+		C.int32_t(splitNo), C.int32_t(splitCount)))
+	if n <= 0 {
+		return "", false
+	}
+	return string(buf[:n]), true
+}
+
+// NumaStrategy selects how llama.cpp spreads work over NUMA nodes (ggml_numa_strategy).
+type NumaStrategy int
+
+const (
+	NumaDisabled   NumaStrategy = C.GGML_NUMA_STRATEGY_DISABLED
+	NumaDistribute NumaStrategy = C.GGML_NUMA_STRATEGY_DISTRIBUTE
+	NumaIsolate    NumaStrategy = C.GGML_NUMA_STRATEGY_ISOLATE
+	NumaNumactl    NumaStrategy = C.GGML_NUMA_STRATEGY_NUMACTL
+	NumaMirror     NumaStrategy = C.GGML_NUMA_STRATEGY_MIRROR
+)
+
+// NUMAInit enables NUMA optimizations (llama_numa_init). Call it once, before loading a model; it
+// only matters on a multi-node Linux machine and does nothing elsewhere. A value that is not one of
+// the Numa* constants returns ErrInvalidArgument.
+func NUMAInit(strategy NumaStrategy) error {
+	switch strategy {
+	case NumaDisabled, NumaDistribute, NumaIsolate, NumaNumactl, NumaMirror:
+	default:
+		return ErrInvalidArgument
+	}
+	C.llama_numa_init(C.enum_ggml_numa_strategy(strategy))
+	return nil
 }
 
 // Close frees the model (llama_model_free). It returns ErrInUse, and frees nothing, while

@@ -8,12 +8,6 @@
 #   not planned: <why>      out of scope for cria (including redundant: Go already keeps this state)
 #   deferred: <what>        wanted later, needs a design first
 
-# planned: M16: advanced loading (split files, NUMA)
-llama_model_load_from_splits  # planned: M16
-llama_numa_init  # planned: M16
-llama_split_path  # planned: M16
-llama_split_prefix  # planned: M16
-
 # planned: M17: quantize and save models
 llama_model_quantize  # planned: M17
 llama_model_quantize_default_params  # planned: M17
