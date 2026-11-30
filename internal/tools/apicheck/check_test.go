@@ -200,3 +200,23 @@ func TestCheckUnboundList(t *testing.T) {
 	require.False(t, none.HaveList, "without a list, forgotten functions are not errors")
 	require.Empty(t, none.UnlistedUnbound)
 }
+
+func TestPreambleAndCFilesCountAsBound(t *testing.T) {
+	block := "package x\n\n/*\n#include \"llama.h\"\nstatic bool helper(void *b) { return llama_helper_only(b); }\n// not a call: llama_prose_mention\n*/\nimport \"C\"\n"
+	lines := "package x\n\n// #include \"llama.h\"\n// static int h(void) { return llama_line_helper(); }\nimport \"C\"\n"
+	require.Contains(t, Preamble(block), "llama_helper_only")
+	require.Contains(t, Preamble(lines), "llama_line_helper")
+	require.Empty(t, Preamble("package x\n\nfunc f() {}\n"))
+
+	used := UsedFromGo(map[string]string{
+		"a.go":    block,
+		"b.go":    lines + "func f() { C.llama_direct() }\n",
+		"tramp.c": "bool t(void *d) { return llama_from_c(d); }\n",
+		"doc.go":  "package x\n\n// llama_only_in_a_doc_comment(\nfunc g() {}\n",
+	})
+	for _, name := range []string{"llama_helper_only", "llama_line_helper", "llama_direct", "llama_from_c"} {
+		require.True(t, used[name], name)
+	}
+	require.False(t, used["llama_prose_mention"], "a mention without a call is not a use")
+	require.False(t, used["llama_only_in_a_doc_comment"], "doc comments outside the preamble are not uses")
+}

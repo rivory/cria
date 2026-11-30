@@ -149,6 +149,27 @@ Two models, two jobs:
 - **Unit tests** use [`ggml-org/test-model-stories260K`](https://huggingface.co/ggml-org/test-model-stories260K) (1.2 MB, f32, SPM tokenizer). It is published by the llama.cpp maintainers for exactly this purpose, so it downloads in a second, loads fast and is stable. Its limits: no quantized kernels, no BPE, no chat template.
 - **Integration tests** (`integration_test.go`) use [`SmolLM2-135M-Instruct` Q4_K_M](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) (105 MB, Apache-2.0): quantized weights (exercising the AVX2 / NEON kernels), a BPE tokenizer with special tokens, ChatML. They check that the model answers a question, stops at the end-of-turn token, and that seeded sampling is reproducible. They are skipped when the model is missing, unless `CRIA_REQUIRE_INTEGRATION` is set (CI sets it).
 
+## Benchmarks
+
+Benchmarks live in `bench_test.go` (batch filling, reading logits, the cost of an abort callback). A single timing on a laptop is noise, so use the script, which runs them several times and reports the median, the minimum and the spread:
+
+```sh
+scripts/bench.sh run > results.txt           # 10 runs of every benchmark (-n, -t and -b change that)
+scripts/bench.sh summary results.txt         # median / min / max / spread / allocations per benchmark
+```
+
+To measure a change, run it on the base commit and on your branch, then compare:
+
+```sh
+scripts/bench.sh run > before.txt            # on the base
+scripts/bench.sh run > after.txt             # with your change
+scripts/bench.sh compare before.txt after.txt
+```
+
+`compare` prints the change of the median, marked `~` when it is smaller than the run-to-run spread (that is, indistinguishable from noise), and the change of the *best-of* (the fastest run of each side), which is the least noise-sensitive figure on a busy machine. The script records the commit, the CPU and the load average in the results and warns when the machine is busy; close other programs and stay plugged in for steadier numbers. The decode benchmarks need the SmolLM2 model (`scripts/fetch-test-models.sh --all`) and are skipped without it. It needs only `go` and `awk`.
+
+What is enforced in CI is **allocations**, not timings: allocation counts are deterministic, so tests such as `TestGenerationStepDoesNotAllocate` fail if the add-token / decode / read-logits / sample path starts allocating in Go. Timings are not gated, because shared CI runners are too noisy.
+
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main`, on pull requests (Linux only, unless the PR has the `full-ci` label) and on manual dispatch. `main` and `full-ci` runs use the full matrix: Linux x86_64, macOS Intel and macOS Apple Silicon. The compiled llama.cpp objects and the test models are cached, so the cold build only happens when `internal/llamacpp` changes. A separate job fails if the committed vendored tree differs from what `scripts/vendor.sh` produces.

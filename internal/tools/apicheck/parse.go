@@ -148,12 +148,49 @@ func TypeNames(src string) map[string]bool {
 	return out
 }
 
-// UsedFromGo returns the llama_* identifiers referenced as C.llama_* in Go source files.
+// Preamble returns the cgo preamble of a Go file: the comment immediately before `import "C"`,
+// either a /* */ block or consecutive // lines. It returns "" when the file does not import "C".
+func Preamble(src string) string {
+	i := strings.Index(src, `import "C"`)
+	if i < 0 {
+		return ""
+	}
+	before := strings.TrimRight(src[:i], " \t\r\n")
+	if strings.HasSuffix(before, "*/") {
+		if start := strings.LastIndex(before, "/*"); start >= 0 {
+			return before[start:]
+		}
+		return ""
+	}
+	lines := strings.Split(before, "\n")
+	var comment []string
+	for j := len(lines) - 1; j >= 0 && strings.HasPrefix(strings.TrimSpace(lines[j]), "//"); j-- {
+		comment = append([]string{lines[j]}, comment...)
+	}
+	return strings.Join(comment, "\n")
+}
+
+var (
+	cgoRef   = regexp.MustCompile(`\bC\.(llama_[A-Za-z0-9_]+)`)
+	cCallRef = regexp.MustCompile(`\b(llama_[A-Za-z0-9_]+)\s*\(`)
+)
+
+// UsedFromGo returns the llama_* identifiers cria uses: C.llama_* in Go code, and calls
+// `llama_*(` in the cgo preamble of Go files (static helpers) and in the package's .c files
+// (trampolines), since a function only called from there is still bound.
 func UsedFromGo(sources map[string]string) map[string]bool {
-	re := regexp.MustCompile(`\bC\.(llama_[A-Za-z0-9_]+)`)
 	out := map[string]bool{}
-	for _, src := range sources {
-		for _, m := range re.FindAllStringSubmatch(src, -1) {
+	for name, src := range sources {
+		if strings.HasSuffix(name, ".c") {
+			for _, m := range cCallRef.FindAllStringSubmatch(src, -1) {
+				out[m[1]] = true
+			}
+			continue
+		}
+		for _, m := range cgoRef.FindAllStringSubmatch(src, -1) {
+			out[m[1]] = true
+		}
+		for _, m := range cCallRef.FindAllStringSubmatch(Preamble(src), -1) {
 			out[m[1]] = true
 		}
 	}

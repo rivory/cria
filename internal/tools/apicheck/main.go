@@ -30,9 +30,14 @@ func main() {
 		oldSrc = mustRead(*old)
 	}
 
-	files, err := filepath.Glob(filepath.Join(*goDir, "*.go"))
-	if err != nil {
-		fatal(err)
+	// Go files and the package's C files (trampolines call llama functions too).
+	var files []string
+	for _, pattern := range []string{"*.go", "*.c"} {
+		matches, err := filepath.Glob(filepath.Join(*goDir, pattern))
+		if err != nil {
+			fatal(err)
+		}
+		files = append(files, matches...)
 	}
 	goSources := map[string]string{}
 	for _, f := range files {
