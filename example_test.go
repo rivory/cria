@@ -207,3 +207,16 @@ func ExampleLoadModelFromSplits() {
 	defer model.Close()
 	fmt.Println(model.NCtxTrain())
 }
+
+// Shrink a model: quantize an f32 or f16 GGUF file to a smaller type. It runs on the CPU and can
+// take a while for a big model, so cancel it through Abort (the partial output is removed).
+func ExampleQuantize() {
+	params := cria.DefaultQuantizeParams()
+	params.FType = cria.FTypeMostlyQ4KM // or FTypeMostlyQ80, FTypeMostlyF16, ...
+	params.Abort = func() bool { return false }
+
+	if err := cria.Quantize("model-f16.gguf", "model-q4_k_m.gguf", params); err != nil {
+		log.Fatal(err) // cria.ErrQuantize, cria.ErrAborted or cria.ErrInvalidArgument
+	}
+	fmt.Println("quantized")
+}

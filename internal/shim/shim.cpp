@@ -53,4 +53,26 @@ struct llama_sampler * cria_sampler_init_grammar_lazy_patterns(
     }
 }
 
+// Returns 0 on success, 1 on a quantization failure, 2 when llama.cpp threw. The result of
+// llama_model_quantize is already 0 or an error code; an exception is turned into a code instead
+// of terminating the process.
+int cria_model_quantize(const char * fname_inp, const char * fname_out, const llama_model_quantize_params * params) {
+    try {
+        return llama_model_quantize(fname_inp, fname_out, params) == 0 ? 0 : 1;
+    } catch (...) {
+        return 2;
+    }
+}
+
+// Returns 0 when the call returned and 1 when llama.cpp threw; llama_model_save_to_file itself
+// reports nothing, so the caller checks the file.
+int cria_model_save_to_file(const struct llama_model * model, const char * path_model) {
+    try {
+        llama_model_save_to_file(model, path_model);
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
+
 }  // extern "C"
