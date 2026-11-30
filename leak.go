@@ -13,6 +13,7 @@ var (
 	liveContexts atomic.Int64
 	liveBatches  atomic.Int64
 	liveSamplers atomic.Int64
+	liveAdapters atomic.Int64
 )
 
 // LiveHandles returns the number of native objects created and not yet closed, by kind.
@@ -22,6 +23,7 @@ func LiveHandles() map[string]int64 {
 		"context": liveContexts.Load(),
 		"batch":   liveBatches.Load(),
 		"sampler": liveSamplers.Load(),
+		"adapter": liveAdapters.Load(),
 	}
 }
 

@@ -39,7 +39,12 @@ var (
 	ErrGrammar = errors.New("cria: invalid grammar")
 	// ErrState is returned when saving or restoring a context state fails: llama.cpp refused the
 	// data (another model, a different context size, truncated or corrupt bytes) or the file.
-	ErrState           = errors.New("cria: could not save or restore the state")
+	ErrState = errors.New("cria: could not save or restore the state")
+	// ErrAdapterLoad is returned when a LoRA adapter cannot be loaded: a missing or malformed file,
+	// or an adapter made for another architecture or base model.
+	ErrAdapterLoad = errors.New("cria: could not load the adapter")
+	// ErrAdapterSet is returned when llama.cpp refuses to apply a set of adapters.
+	ErrAdapterSet      = errors.New("cria: could not set the adapters")
 	ErrNoSelectSampler = errors.New("cria: sampler cannot select a token; add greedy, dist or mirostat to the chain")
 )
 

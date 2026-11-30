@@ -138,6 +138,7 @@ type Model struct {
 	ptr      *C.struct_llama_model
 	closed   atomic.Bool
 	contexts atomic.Int32 // open contexts created from this model
+	adapters []*Adapter   // LoRA adapters loaded for this model, freed with it
 }
 
 // LoadModel loads a GGUF model from path (llama_model_load_from_file). It initializes the
@@ -185,8 +186,15 @@ func (m *Model) Close() error {
 	if !m.closed.CompareAndSwap(false, true) {
 		return nil
 	}
-	C.llama_model_free(m.ptr)
+	C.llama_model_free(m.ptr) // also frees adapters that are still loaded
 	m.ptr = nil
+	for _, a := range m.adapters {
+		if a.closed.CompareAndSwap(false, true) {
+			a.ptr = nil
+			liveAdapters.Add(-1)
+		}
+	}
+	m.adapters = nil
 	liveModels.Add(-1)
 	return nil
 }

@@ -166,3 +166,28 @@ func ExampleContext_SaveSeqState() {
 	ctx.Decode(batch)
 	fmt.Println("resumed from the cache")
 }
+
+// Apply a LoRA adapter to one context without reloading the model, and switch it off again. The
+// scale is 1 for the adapter as trained, 0 for off, and more to exaggerate it. The adapter must be
+// made for the same base model (llama.cpp checks the architecture and tensor shapes).
+func ExampleContext_SetAdapters() {
+	model, err := cria.LoadModel("models/stories260K-f32.gguf", cria.DefaultModelParams())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer model.Close()
+	adapter, err := model.LoadAdapter("my-adapter.gguf")
+	if err != nil { // cria.ErrAdapterLoad: another base model, a malformed file...
+		log.Fatal(err)
+	}
+	ctx, _ := cria.NewContext(model, cria.DefaultContextParams())
+	defer ctx.Close()
+
+	if err := ctx.SetAdapters([]*cria.Adapter{adapter}, []float32{1}); err != nil {
+		log.Fatal(err)
+	}
+	// ... decode and sample with the fine-tuned behavior, then:
+	ctx.SetAdapters(nil, nil) // back to the plain model
+	adapter.Close()           // only allowed once no context has it set
+	fmt.Println("adapter applied and removed")
+}
