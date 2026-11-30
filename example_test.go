@@ -54,3 +54,22 @@ func Example() {
 	text, _ := vocab.Detokenize(tokens, true, false)
 	fmt.Println(text)
 }
+
+// Format a conversation with a chat template. The result is a prompt: tokenize it with
+// parseSpecial set, then decode and sample as in the example above.
+func ExampleChatApplyTemplate() {
+	prompt, err := cria.ChatApplyTemplate("chatml", []cria.ChatMessage{
+		{Role: "system", Content: "Be brief."},
+		{Role: "user", Content: "Hello"},
+	}, true)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(prompt)
+	// Output:
+	// <|im_start|>system
+	// Be brief.<|im_end|>
+	// <|im_start|>user
+	// Hello<|im_end|>
+	// <|im_start|>assistant
+}

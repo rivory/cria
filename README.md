@@ -116,8 +116,8 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) is done; Stage 2 bi
 
 ### Stage 2: the rest of llama.h
 
-- [ ] **M9** Model metadata and getters: metadata keys and values, chat template string, quantization type, RoPE and sliding-window info, pooling type, load-mode helpers
-- [ ] **M10** Chat templates: `llama_chat_apply_template` and the built-in template list, as a raw mirror (cria has no chat logic of its own)
+- [x] **M9** Model metadata and getters: metadata keys and values, chat template string, quantization type, RoPE and sliding-window info, pooling type, load-mode helpers
+- [x] **M10** Chat templates: `llama_chat_apply_template` and the built-in template list, as a raw mirror (cria has no chat logic of its own)
 - [ ] **M11** Performance counters (context and sampler) and the remaining context setters
 - [ ] **M12** State save/load: whole-context and per-sequence, to memory or file (prompt cache, sessions)
 - [ ] **M13** More samplers: grammar (GBNF structured output, lazy patterns), DRY, adaptive-p, infill, sampler copy and chain editing
