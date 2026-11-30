@@ -66,67 +66,181 @@ func (m *Model) Vocab() (*Vocab, error) {
 	return &Vocab{ptr: C.llama_model_get_vocab(m.ptr), model: m}, nil
 }
 
+// live reports whether the vocabulary can still be used: it belongs to its Model and dangles
+// once the Model is closed.
+func (v *Vocab) live() bool { return v != nil && v.model.live() }
+
 // Type is the tokenizer family (llama_vocab_type).
-func (v *Vocab) Type() VocabType { return VocabType(C.llama_vocab_type(v.ptr)) }
+func (v *Vocab) Type() VocabType {
+	if !v.live() {
+		return VocabNone
+	}
+	return VocabType(C.llama_vocab_type(v.ptr))
+}
 
 // NTokens is the number of tokens in the vocabulary.
-func (v *Vocab) NTokens() int { return int(C.llama_vocab_n_tokens(v.ptr)) }
+func (v *Vocab) NTokens() int {
+	if !v.live() {
+		return 0
+	}
+	return int(C.llama_vocab_n_tokens(v.ptr))
+}
 
 // Text returns the raw text of a token (llama_vocab_get_text).
 func (v *Vocab) Text(t Token) string {
+	if !v.live() {
+		return ""
+	}
 	return C.GoString(C.llama_vocab_get_text(v.ptr, C.llama_token(t)))
 }
 
 // Score returns the token's score (llama_vocab_get_score).
 func (v *Vocab) Score(t Token) float32 {
+	if !v.live() {
+		return 0
+	}
 	return float32(C.llama_vocab_get_score(v.ptr, C.llama_token(t)))
 }
 
 // Attr returns the token's attribute bits (llama_vocab_get_attr).
 func (v *Vocab) Attr(t Token) TokenAttr {
+	if !v.live() {
+		return TokenAttrUndefined
+	}
 	return TokenAttr(C.llama_vocab_get_attr(v.ptr, C.llama_token(t)))
 }
 
 // IsEOG reports whether t ends generation: end-of-sentence, end-of-turn, etc. (llama_vocab_is_eog).
-func (v *Vocab) IsEOG(t Token) bool { return bool(C.llama_vocab_is_eog(v.ptr, C.llama_token(t))) }
+func (v *Vocab) IsEOG(t Token) bool {
+	if !v.live() {
+		return false
+	}
+	return bool(C.llama_vocab_is_eog(v.ptr, C.llama_token(t)))
+}
 
 // IsControl reports whether t is a control token (llama_vocab_is_control).
 func (v *Vocab) IsControl(t Token) bool {
+	if !v.live() {
+		return false
+	}
 	return bool(C.llama_vocab_is_control(v.ptr, C.llama_token(t)))
 }
 
 // Special tokens. Each returns TokenNull when the vocabulary does not define it.
 
-func (v *Vocab) BOS() Token  { return Token(C.llama_vocab_bos(v.ptr)) }
-func (v *Vocab) EOS() Token  { return Token(C.llama_vocab_eos(v.ptr)) }
-func (v *Vocab) EOT() Token  { return Token(C.llama_vocab_eot(v.ptr)) }
-func (v *Vocab) SEP() Token  { return Token(C.llama_vocab_sep(v.ptr)) }
-func (v *Vocab) NL() Token   { return Token(C.llama_vocab_nl(v.ptr)) }
-func (v *Vocab) Pad() Token  { return Token(C.llama_vocab_pad(v.ptr)) }
-func (v *Vocab) Mask() Token { return Token(C.llama_vocab_mask(v.ptr)) }
+func (v *Vocab) BOS() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_bos(v.ptr))
+}
+func (v *Vocab) EOS() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_eos(v.ptr))
+}
+func (v *Vocab) EOT() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_eot(v.ptr))
+}
+func (v *Vocab) SEP() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_sep(v.ptr))
+}
+func (v *Vocab) NL() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_nl(v.ptr))
+}
+func (v *Vocab) Pad() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_pad(v.ptr))
+}
+func (v *Vocab) Mask() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_mask(v.ptr))
+}
 
 // Fill-in-the-middle tokens.
 
-func (v *Vocab) FIMPre() Token { return Token(C.llama_vocab_fim_pre(v.ptr)) }
-func (v *Vocab) FIMSuf() Token { return Token(C.llama_vocab_fim_suf(v.ptr)) }
-func (v *Vocab) FIMMid() Token { return Token(C.llama_vocab_fim_mid(v.ptr)) }
-func (v *Vocab) FIMPad() Token { return Token(C.llama_vocab_fim_pad(v.ptr)) }
-func (v *Vocab) FIMRep() Token { return Token(C.llama_vocab_fim_rep(v.ptr)) }
-func (v *Vocab) FIMSep() Token { return Token(C.llama_vocab_fim_sep(v.ptr)) }
+func (v *Vocab) FIMPre() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_fim_pre(v.ptr))
+}
+func (v *Vocab) FIMSuf() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_fim_suf(v.ptr))
+}
+func (v *Vocab) FIMMid() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_fim_mid(v.ptr))
+}
+func (v *Vocab) FIMPad() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_fim_pad(v.ptr))
+}
+func (v *Vocab) FIMRep() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_fim_rep(v.ptr))
+}
+func (v *Vocab) FIMSep() Token {
+	if !v.live() {
+		return TokenNull
+	}
+	return Token(C.llama_vocab_fim_sep(v.ptr))
+}
 
 // AddBOS reports whether tokenizing with addSpecial prepends BOS (llama_vocab_get_add_bos).
-func (v *Vocab) AddBOS() bool { return bool(C.llama_vocab_get_add_bos(v.ptr)) }
+func (v *Vocab) AddBOS() bool {
+	if !v.live() {
+		return false
+	}
+	return bool(C.llama_vocab_get_add_bos(v.ptr))
+}
 
 // AddEOS reports whether tokenizing with addSpecial appends EOS (llama_vocab_get_add_eos).
-func (v *Vocab) AddEOS() bool { return bool(C.llama_vocab_get_add_eos(v.ptr)) }
+func (v *Vocab) AddEOS() bool {
+	if !v.live() {
+		return false
+	}
+	return bool(C.llama_vocab_get_add_eos(v.ptr))
+}
 
 // AddSEP reports whether tokenizing with addSpecial appends SEP (llama_vocab_get_add_sep).
-func (v *Vocab) AddSEP() bool { return bool(C.llama_vocab_get_add_sep(v.ptr)) }
+func (v *Vocab) AddSEP() bool {
+	if !v.live() {
+		return false
+	}
+	return bool(C.llama_vocab_get_add_sep(v.ptr))
+}
 
 // Tokenize converts text to tokens (llama_tokenize). addSpecial lets the model add BOS/EOS as
 // configured; parseSpecial makes special/control tokens in the text (e.g. "<s>") parse as
 // tokens instead of plain text.
 func (v *Vocab) Tokenize(text string, addSpecial, parseSpecial bool) ([]Token, error) {
+	if !v.live() {
+		return nil, ErrClosed
+	}
 	var p *C.char
 	if len(text) > 0 {
 		p = (*C.char)(unsafe.Pointer(unsafe.StringData(text)))
@@ -152,6 +266,9 @@ func (v *Vocab) Tokenize(text string, addSpecial, parseSpecial bool) ([]Token, e
 // leading spaces; special renders special tokens. A piece can be a partial UTF-8 sequence, so
 // concatenate pieces before decoding them as text.
 func (v *Vocab) TokenToPiece(t Token, lstrip int, special bool) string {
+	if !v.live() {
+		return ""
+	}
 	n := 32
 	for {
 		buf := make([]byte, n)
@@ -167,6 +284,9 @@ func (v *Vocab) TokenToPiece(t Token, lstrip int, special bool) string {
 // Detokenize converts tokens back to text (llama_detokenize). removeSpecial drops BOS/EOS as
 // the model is configured to add them; unparseSpecial renders special tokens as text.
 func (v *Vocab) Detokenize(tokens []Token, removeSpecial, unparseSpecial bool) (string, error) {
+	if !v.live() {
+		return "", ErrClosed
+	}
 	if len(tokens) == 0 {
 		return "", nil
 	}

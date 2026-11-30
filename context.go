@@ -140,6 +140,9 @@ type Context struct {
 	batches atomic.Int32 // open batches created from this context
 }
 
+// live reports whether the context is open. Getters return a zero value on a closed Context.
+func (c *Context) live() bool { return c != nil && !c.closed.Load() }
+
 func (c *Context) check() error {
 	if c == nil || c.closed.Load() {
 		return ErrClosed
@@ -184,24 +187,57 @@ func (c *Context) Close() error {
 func (c *Context) Model() *Model { return c.model }
 
 // NCtx is the context size in tokens.
-func (c *Context) NCtx() uint32 { return uint32(C.llama_n_ctx(c.ptr)) }
+func (c *Context) NCtx() uint32 {
+	if !c.live() {
+		return 0
+	}
+	return uint32(C.llama_n_ctx(c.ptr))
+}
 
 // NBatch is the logical maximum batch size.
-func (c *Context) NBatch() uint32 { return uint32(C.llama_n_batch(c.ptr)) }
+func (c *Context) NBatch() uint32 {
+	if !c.live() {
+		return 0
+	}
+	return uint32(C.llama_n_batch(c.ptr))
+}
 
 // NUbatch is the physical maximum batch size.
-func (c *Context) NUbatch() uint32 { return uint32(C.llama_n_ubatch(c.ptr)) }
+func (c *Context) NUbatch() uint32 {
+	if !c.live() {
+		return 0
+	}
+	return uint32(C.llama_n_ubatch(c.ptr))
+}
 
 // NSeqMax is the maximum number of sequences.
-func (c *Context) NSeqMax() uint32 { return uint32(C.llama_n_seq_max(c.ptr)) }
+func (c *Context) NSeqMax() uint32 {
+	if !c.live() {
+		return 0
+	}
+	return uint32(C.llama_n_seq_max(c.ptr))
+}
 
 // NThreads is the number of threads used for generation.
-func (c *Context) NThreads() int { return int(C.llama_n_threads(c.ptr)) }
+func (c *Context) NThreads() int {
+	if !c.live() {
+		return 0
+	}
+	return int(C.llama_n_threads(c.ptr))
+}
 
 // NThreadsBatch is the number of threads used for batch processing.
-func (c *Context) NThreadsBatch() int { return int(C.llama_n_threads_batch(c.ptr)) }
+func (c *Context) NThreadsBatch() int {
+	if !c.live() {
+		return 0
+	}
+	return int(C.llama_n_threads_batch(c.ptr))
+}
 
 // SetNThreads changes the thread counts (llama_set_n_threads).
 func (c *Context) SetNThreads(n, nBatch int) {
+	if !c.live() {
+		return
+	}
 	C.llama_set_n_threads(c.ptr, C.int32_t(n), C.int32_t(nBatch))
 }
