@@ -8,22 +8,6 @@
 #   not planned: <why>      out of scope for cria (including redundant: Go already keeps this state)
 #   deferred: <what>        wanted later, needs a design first
 
-# planned: M12: state save/load (prompt cache, sessions)
-llama_state_get_data  # planned: M12
-llama_state_get_size  # planned: M12
-llama_state_load_file  # planned: M12
-llama_state_save_file  # planned: M12
-llama_state_seq_get_data  # planned: M12
-llama_state_seq_get_data_ext  # planned: M12
-llama_state_seq_get_size  # planned: M12
-llama_state_seq_get_size_ext  # planned: M12
-llama_state_seq_load_file  # planned: M12
-llama_state_seq_save_file  # planned: M12
-llama_state_seq_set_data  # planned: M12
-llama_state_seq_set_data_ext  # planned: M12
-llama_state_set_data  # planned: M12
-
-
 # planned: M15: LoRA adapters and control vectors
 llama_adapter_get_alora_invocation_tokens  # planned: M15
 llama_adapter_get_alora_n_invocation_tokens  # planned: M15

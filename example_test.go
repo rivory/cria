@@ -133,3 +133,36 @@ func ExampleNewGrammarSampler() {
 	// instead of crashing if you feed one by hand.
 	fmt.Println("constrained")
 }
+
+// A prompt cache: decode a long prompt once, keep its KV state in a file, and start later
+// generations from it. A restore brings back the KV cache but not the logits, so drop the last
+// cached token and decode it again before sampling.
+func ExampleContext_SaveSeqState() {
+	model, err := cria.LoadModel("models/stories260K-f32.gguf", cria.DefaultModelParams())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer model.Close()
+	ctx, _ := cria.NewContext(model, cria.DefaultContextParams())
+	defer ctx.Close()
+	mem, _ := ctx.Memory()
+
+	var prompt []cria.Token // the tokens you decoded into sequence 0
+	if err := ctx.SaveSeqState("prompt.cache", 0, prompt); err != nil {
+		log.Fatal(err)
+	}
+
+	// later, in a fresh context:
+	cached, err := ctx.LoadSeqState("prompt.cache", 0, 4096)
+	if err != nil { // cria.ErrState: another model, too many tokens, a corrupt file...
+		log.Fatal(err)
+	}
+	last := cached[len(cached)-1]
+	end, _ := mem.SeqPosMax(0)
+	mem.SeqRm(0, end, -1) // drop the last token and decode it again to get its logits
+	batch, _ := cria.NewBatch(ctx)
+	defer batch.Close()
+	batch.AddTokens(0, []cria.Token{last}, end, true)
+	ctx.Decode(batch)
+	fmt.Println("resumed from the cache")
+}
