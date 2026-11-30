@@ -126,9 +126,20 @@ cria mirrors `llama.h`. Stage 1 (the minimal inference loop) and Stage 2 (the re
 - [x] **M16** Advanced loading: split GGUF files (any naming), NUMA, metadata overrides and tensor split. The per-tensor buffer-type overrides are not bound because they need ggml buffer types
 - [x] **M17** Quantize and save models (`Quantize`, `Model.SaveToFile`); the importance matrix, per-tensor overrides and target-size options are not bound
 
+### Stage 3: GPU (in progress)
+
+- [ ] Metal backend behind the `metal` build tag, macOS only, opt-in; the default build stays CPU-only (draft PR, needs validation on Apple Silicon)
+- [ ] GPU tests and a manual `scripts/test-gpu.sh` (CI runners have no GPU)
+- [ ] Benchmarks: GPU vs CPU, prefill and generation measured separately, small and 7-8B models, thread count recorded
+- [ ] Partial-offload sweep (`NGPULayers`, `OffloadKQV`, `OpOffload`) to find when a CPU/GPU split pays off
+- [ ] Expose the available devices (name, memory, type) and GPU memory use
+- [ ] An "auto" offload helper that sizes `NGPULayers` from free device memory
+- [ ] Shader start-up time: lazy or cached compile (llama.cpp compiles all Metal kernels at start)
+- [ ] Vulkan (Linux, Windows) and CUDA backends behind build tags, following the `metal` pattern
+
 ### Later
 
-GPU backends (Metal, CUDA, Vulkan) behind build tags, Windows, embedding (multimodal) input, and a separate higher-level library on top of cria (prompts, chat, context management, agents).
+Windows, embedding (multimodal) input, and a separate higher-level library on top of cria (prompts, chat, context management, agents).
 
 ### Not planned
 
