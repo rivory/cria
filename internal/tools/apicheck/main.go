@@ -30,9 +30,9 @@ func main() {
 		oldSrc = mustRead(*old)
 	}
 
-	// Go files and the package's C files (trampolines call llama functions too).
+	// Go files, the package's C files (trampolines) and the C++ exception shims all call llama functions.
 	var files []string
-	for _, pattern := range []string{"*.go", "*.c"} {
+	for _, pattern := range []string{"*.go", "*.c", "internal/shim/*.cpp"} {
 		matches, err := filepath.Glob(filepath.Join(*goDir, pattern))
 		if err != nil {
 			fatal(err)

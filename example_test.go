@@ -107,3 +107,29 @@ func ExampleContext_SetAbortCallback() {
 		fmt.Println("cancelled; the processed part of the batch is still in the KV cache")
 	}
 }
+
+// Constrain generation to a grammar: here the answer can only be "yes" or "no". The same works
+// for JSON or any GBNF grammar. Put the grammar before the sampler that picks the token.
+func ExampleNewGrammarSampler() {
+	model, err := cria.LoadModel("models/SmolLM2-135M-Instruct-Q4_K_M.gguf", cria.DefaultModelParams())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer model.Close()
+	vocab, _ := model.Vocab()
+
+	chain, _ := cria.NewSamplerChain(cria.DefaultSamplerChainParams())
+	defer chain.Close()
+	grammar, err := cria.NewGrammarSampler(vocab, `root ::= "yes" | "no"`, "root")
+	if err != nil { // cria.ErrGrammar: it does not parse or has no root rule
+		log.Fatal(err)
+	}
+	chain.Add(grammar)
+	greedy, _ := cria.NewGreedySampler()
+	chain.Add(greedy)
+
+	// ... decode the prompt, then each step: token, err := chain.Sample(ctx, -1)
+	// A token the grammar forbids can never be sampled, and Accept returns cria.ErrSamplerRejected
+	// instead of crashing if you feed one by hand.
+	fmt.Println("constrained")
+}

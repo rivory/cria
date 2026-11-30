@@ -93,7 +93,7 @@ func (s *Sampler) PerfReset() error {
 }
 
 func (s *Sampler) checkChain() error {
-	if s == nil || s.closed.Load() {
+	if !s.live() {
 		return ErrClosed
 	}
 	if !s.chain {

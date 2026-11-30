@@ -177,11 +177,11 @@ var (
 
 // UsedFromGo returns the llama_* identifiers cria uses: C.llama_* in Go code, and calls
 // `llama_*(` in the cgo preamble of Go files (static helpers) and in the package's .c files
-// (trampolines), since a function only called from there is still bound.
+// (trampolines) and C++ shims, since a function only called from there is still bound.
 func UsedFromGo(sources map[string]string) map[string]bool {
 	out := map[string]bool{}
 	for name, src := range sources {
-		if strings.HasSuffix(name, ".c") {
+		if strings.HasSuffix(name, ".c") || strings.HasSuffix(name, ".cpp") {
 			for _, m := range cCallRef.FindAllStringSubmatch(src, -1) {
 				out[m[1]] = true
 			}

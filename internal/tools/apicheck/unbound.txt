@@ -23,16 +23,6 @@ llama_state_seq_set_data  # planned: M12
 llama_state_seq_set_data_ext  # planned: M12
 llama_state_set_data  # planned: M12
 
-# planned: M13: more samplers (grammar, DRY, adaptive-p, infill) and sampler chain editing
-llama_sampler_apply  # planned: M13
-llama_sampler_chain_get  # planned: M13
-llama_sampler_chain_remove  # planned: M13
-llama_sampler_copy  # planned: M13
-llama_sampler_init_adaptive_p  # planned: M13
-llama_sampler_init_dry  # planned: M13
-llama_sampler_init_grammar  # planned: M13
-llama_sampler_init_grammar_lazy_patterns  # planned: M13
-llama_sampler_init_infill  # planned: M13
 
 # planned: M15: LoRA adapters and control vectors
 llama_adapter_get_alora_invocation_tokens  # planned: M15
@@ -57,9 +47,10 @@ llama_model_quantize  # planned: M17
 llama_model_quantize_default_params  # planned: M17
 llama_model_save_to_file  # planned: M17
 
-# not planned: redundant: the Go objects keep a model reference and the logger state themselves
+# not planned: redundant: the Go objects keep a model reference and the logger state themselves; Sampler.Clone covers sampler_copy (which also asserts both samplers are the same type)
 llama_get_model  # not planned: redundant
 llama_log_get  # not planned: redundant
+llama_sampler_copy  # not planned: redundant
 
 # experimental: MTP / nextn / DFlash speculative decoding, unstable upstream
 llama_batch_ext_add_embd_row  # experimental
