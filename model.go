@@ -132,8 +132,12 @@ type KVOverride struct {
 // DefaultModelParams returns llama_model_default_params.
 func DefaultModelParams() ModelParams {
 	c := C.llama_model_default_params()
+	layers := int32(c.n_gpu_layers)
+	if !gpuOffloadByDefault {
+		layers = 0
+	}
 	return ModelParams{
-		NGPULayers:    int32(c.n_gpu_layers),
+		NGPULayers:    layers,
 		SplitMode:     SplitMode(c.split_mode),
 		MainGPU:       int32(c.main_gpu),
 		LoadMode:      LoadMode(c.load_mode),
